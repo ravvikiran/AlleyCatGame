@@ -33,7 +33,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_complete:
 		elapsed_time += delta
-		_update_paw_prints()
+		if _player:
+			_update_paw_prints()
 
 
 func _setup_player() -> void:
@@ -171,7 +172,7 @@ func _on_broom_hit_player(body: Node2D) -> void:
 func _update_paw_prints() -> void:
 	# Leave paw prints when Freddy walks on the floor
 	if _player and _player.is_on_floor() and _player.velocity.x != 0:
-		var last_print: Vector2 = _paw_prints.back() if _paw_prints.size() > 0 else Vector2(-999, -999)
+		var last_print: Vector2 = _paw_prints[-1] if _paw_prints.size() > 0 else Vector2(-999, -999)
 		if _player.position.distance_to(last_print) > 40:
 			_paw_prints.append(_player.position)
 			# Cap paw prints

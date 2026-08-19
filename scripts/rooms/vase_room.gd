@@ -56,10 +56,17 @@ func _setup_spider() -> void:
 
 func _setup_plants() -> void:
 	# Plants are placed on the bookcase shelves (set up in scene)
-	# Connect their Area2D signals
+	# Connect their Area2D signals and ensure they have collision shapes
 	for i in range(PLANT_COUNT):
 		var plant: Area2D = get_node_or_null("Bookcase/Plant%d" % i)
 		if plant:
+			# Ensure plant has a collision shape for detection
+			if plant.get_child_count() > 0 and not plant.has_node("CollisionShape2D"):
+				var col := CollisionShape2D.new()
+				var shape := RectangleShape2D.new()
+				shape.size = Vector2(30, 30)
+				col.shape = shape
+				plant.add_child(col)
 			plant.body_entered.connect(_on_plant_collected.bind(plant))
 
 

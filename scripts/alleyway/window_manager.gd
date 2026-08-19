@@ -92,11 +92,17 @@ func _open_window(index: int) -> void:
 	if randf() < THROW_CHANCE:
 		_throw_object(window)
 
-	# Schedule close
+	# Schedule close using a node-based timer so it's freed with the scene
 	var duration_min: float = DifficultyManager.get_param("window_open_duration_min")
 	var duration_max: float = DifficultyManager.get_param("window_open_duration_max")
 	var duration: float = randf_range(duration_min, duration_max)
-	get_tree().create_timer(duration).timeout.connect(_close_window.bind(index))
+	var timer := Timer.new()
+	timer.wait_time = duration
+	timer.one_shot = true
+	timer.timeout.connect(_close_window.bind(index))
+	timer.timeout.connect(timer.queue_free)
+	add_child(timer)
+	timer.start()
 
 
 func _close_window(index: int) -> void:

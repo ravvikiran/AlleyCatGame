@@ -73,7 +73,9 @@ func _on_action_held(duration: float) -> void:
 
 
 func _on_drop_requested() -> void:
-	pass
+	if _player and _player.near_hangable:
+		_player.near_hangable = false
+		_player.current_state = Freddy.PlayerState.FALL
 
 
 func _on_window_entered(window_type: String) -> void:

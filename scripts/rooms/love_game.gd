@@ -104,7 +104,7 @@ func _drop_gift() -> void:
 
 
 func _process(delta: float) -> void:
-	if _is_complete:
+	if _is_complete or not _player:
 		return
 
 	_update_enemy_cats(delta)
@@ -117,6 +117,8 @@ func _process(delta: float) -> void:
 
 
 func _update_enemy_cats(delta: float) -> void:
+	if not _player:
+		return
 	var tracking_accuracy: float = DifficultyManager.get_param("cat_accuracy")
 
 	for cat in _enemy_cats:
@@ -162,20 +164,31 @@ func _update_arrows(delta: float) -> void:
 	var to_remove: Array = []
 
 	for arrow in _arrows:
+		if arrow in to_remove:
+			continue
+
 		arrow["position"] += arrow["velocity"] * delta
 
 		# Check if arrow hit a heart
+		var arrow_consumed: bool = false
 		for row in _hearts:
+			if arrow_consumed:
+				break
 			for heart in row:
 				if arrow["position"].distance_to(heart["position"]) < 40.0:
 					heart["solid"] = not heart["solid"]
 					to_remove.append(arrow)
+					arrow_consumed = true
 					break
 
+		if arrow_consumed:
+			continue
+
 		# Check if arrow hit Freddy
-		if _player.position.distance_to(arrow["position"]) < 30.0:
+		if _player and _player.position.distance_to(arrow["position"]) < 30.0:
 			_knock_down_row()
 			to_remove.append(arrow)
+			continue
 
 		# Remove if off screen
 		if arrow["position"].x < -50 or arrow["position"].x > 2000 or arrow["position"].y < -50 or arrow["position"].y > 1200:
@@ -186,6 +199,8 @@ func _update_arrows(delta: float) -> void:
 
 
 func _check_collisions() -> void:
+	if not _player:
+		return
 	# Check enemy cat collisions
 	for cat in _enemy_cats:
 		if not cat["active"]:
@@ -216,6 +231,8 @@ func _update_gift(delta: float) -> void:
 
 
 func _check_platform() -> void:
+	if not _player:
+		return
 	# Determine which row Freddy is on based on Y position
 	var best_row: int = 0
 	var min_diff: float = INF
@@ -229,8 +246,8 @@ func _check_platform() -> void:
 
 	_player_row = best_row
 
-	# Check if standing on a broken heart
-	if _player_row < ROW_COUNT:
+	# Check if standing on a broken heart (only when not jumping upward)
+	if _player_row < ROW_COUNT and _player.velocity.y >= 0:
 		var col: int = _get_heart_column(_player.position.x)
 		if col >= 0 and col < HEARTS_PER_ROW:
 			if not _hearts[_player_row][col]["solid"]:
@@ -253,6 +270,8 @@ func _knock_down_row() -> void:
 
 
 func _check_felicia() -> void:
+	if not _player:
+		return
 	# Felicia is at the top row center
 	var felicia_pos: Vector2 = Vector2(960, ROW_START_Y - (ROW_COUNT - 1) * ROW_SPACING - 30)
 

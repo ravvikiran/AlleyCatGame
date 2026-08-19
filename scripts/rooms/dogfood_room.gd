@@ -21,15 +21,15 @@ var _current_bowl: Dictionary = {}
 func _ready() -> void:
 	has_magic_broom = false
 	has_running_dog = false
+
+	_setup_dogs_and_bowls()
+	objective_count = _dog_bowls.size()
 	super._ready()
 
 	# Show action button for drinking
 	var touch: CanvasLayer = $UILayer/TouchController
 	if touch:
 		touch.show_action_button()
-
-	_setup_dogs_and_bowls()
-	objective_count = _dog_bowls.size()
 
 
 func _setup_dogs_and_bowls() -> void:
@@ -59,7 +59,7 @@ func _setup_dogs_and_bowls() -> void:
 
 
 func _on_action_pressed() -> void:
-	if _is_drinking:
+	if _is_drinking or not _player:
 		return
 
 	# Find nearest bowl on current row
@@ -140,12 +140,16 @@ func _update_awake_meters(delta: float) -> void:
 
 func _dog_attacks(_dog: Dictionary) -> void:
 	# Dog woke up and attacks Freddy
-	_player.die()
+	if _player:
+		_player.die()
 
 
 func _find_nearest_bowl() -> Dictionary:
 	var min_dist: float = INF
 	var nearest: Dictionary = {}
+
+	if not _player:
+		return nearest
 
 	for bowl in _dog_bowls:
 		if bowl["consumed"]:
@@ -164,14 +168,17 @@ func _find_nearest_bowl() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 
-	# Override jump/drop for row navigation
-	if _player.is_jump_pressed and not _is_drinking:
+	if not _player:
+		return
+
+	# Override jump for row navigation (check velocity for jump detection)
+	if _player.current_state == Freddy.PlayerState.JUMP and not _is_drinking:
 		_current_row = mini(_current_row + 2, ROW_COUNT - 1)
 		_player.position.y = ROW_Y_POSITIONS[_current_row]
-		_player.is_jump_pressed = false
+		_player.velocity.y = 0
+		_player.current_state = Freddy.PlayerState.IDLE
 
 	# Track current row based on player Y
-	# (In case of external forces)
 	var closest_row: int = 0
 	var min_diff: float = INF
 	for i in range(ROW_COUNT):

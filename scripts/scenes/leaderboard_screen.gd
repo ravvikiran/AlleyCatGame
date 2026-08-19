@@ -149,10 +149,7 @@ func _on_share_pressed() -> void:
 func _on_export_pressed() -> void:
 	var path: String = LeaderboardManager.export_leaderboard_to_file()
 	if path != "":
-		# Share the leaderboard text
-		var text: String = LeaderboardManager.get_leaderboard_as_text()
-		LeaderboardManager.share_score(0, 0)  # Will use share intent
-		_show_toast("Leaderboard exported!")
+		_show_toast("Leaderboard exported to: %s" % path)
 	else:
 		_show_toast("Export failed")
 

@@ -43,7 +43,8 @@ var action_button_visible: bool = false:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_calculate_regions()
+	# Defer region calculation to ensure viewport is ready
+	call_deferred("_calculate_regions")
 	_setup_visuals()
 	# Recalculate on viewport size change
 	get_viewport().size_changed.connect(_calculate_regions)

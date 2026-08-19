@@ -45,7 +45,7 @@ func _setup_room_phase() -> void:
 
 
 func _on_fishbowl_entered(body: Node2D) -> void:
-	if body is Freddy:
+	if body is Freddy and _phase == Phase.ROOM:
 		_enter_underwater()
 
 
@@ -55,7 +55,8 @@ func _enter_underwater() -> void:
 	AudioManager.play_sfx("splash")
 
 	# Switch player to swim state
-	_player.enter_swim_mode()
+	if _player:
+		_player.enter_swim_mode()
 
 	# Spawn fish
 	_spawn_fish()
@@ -77,7 +78,7 @@ func _spawn_fish() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 
-	if _phase == Phase.UNDERWATER:
+	if _phase == Phase.UNDERWATER and _player:
 		_update_air(delta)
 		_update_fish(delta)
 		_update_eels(delta)
@@ -89,11 +90,11 @@ func _update_air(delta: float) -> void:
 	_air_supply -= AIR_DRAIN_RATE * delta
 
 	# Check if player surfaced
-	if _player.position.y <= WATER_SURFACE_Y:
+	if _player and _player.position.y <= WATER_SURFACE_Y:
 		_air_supply = MAX_AIR
 
 	# Drowned
-	if _air_supply <= 0:
+	if _air_supply <= 0 and _player:
 		_player.die()
 
 
@@ -137,6 +138,8 @@ func _update_eels(delta: float) -> void:
 
 
 func _check_fish_collision() -> void:
+	if not _player:
+		return
 	for fish in _fish_entities:
 		if not fish["alive"]:
 			continue
@@ -170,6 +173,8 @@ func _spawn_eel() -> void:
 
 
 func _check_eel_collision() -> void:
+	if not _player:
+		return
 	for eel in _eel_entities:
 		if _player.position.distance_to(eel["position"]) < 35.0:
 			AudioManager.play_sfx("eel_zap")

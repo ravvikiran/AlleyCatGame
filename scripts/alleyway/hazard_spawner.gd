@@ -114,6 +114,7 @@ func _spawn_enemy_cat_popup() -> void:
 			# Knock Freddy off
 			player.velocity = Vector2(100, -200)
 			player.current_state = Freddy.PlayerState.FALL
+			AudioManager.play_sfx("hurt")
 
 
 # --- Thrown Objects ---

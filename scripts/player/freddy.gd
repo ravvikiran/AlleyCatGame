@@ -123,6 +123,7 @@ func _state_idle(delta: float) -> void:
 	move_time = 0.0
 
 	if is_jump_pressed:
+		is_jump_pressed = false
 		_enter_state(PlayerState.JUMP)
 		velocity.y = STANDING_JUMP_VELOCITY
 		AudioManager.play_sfx("jump")
@@ -145,6 +146,7 @@ func _state_walk(delta: float) -> void:
 	move_and_slide()
 
 	if is_jump_pressed:
+		is_jump_pressed = false
 		var is_running: bool = move_time >= RUN_THRESHOLD_TIME
 		_enter_state(PlayerState.JUMP)
 		velocity.y = RUNNING_JUMP_VELOCITY if is_running else STANDING_JUMP_VELOCITY
@@ -170,6 +172,7 @@ func _state_run(delta: float) -> void:
 	move_and_slide()
 
 	if is_jump_pressed:
+		is_jump_pressed = false
 		_enter_state(PlayerState.JUMP)
 		velocity.y = RUNNING_JUMP_VELOCITY
 		velocity.x = input_direction.x * RUN_SPEED * RUNNING_JUMP_H_BOOST
@@ -221,6 +224,7 @@ func _state_hang(_delta: float) -> void:
 		near_hangable = false
 		_enter_state(PlayerState.FALL)
 	elif is_jump_pressed:
+		is_jump_pressed = false
 		_enter_state(PlayerState.JUMP)
 		velocity.y = STANDING_JUMP_VELOCITY
 		AudioManager.play_sfx("jump")
@@ -238,6 +242,7 @@ func _state_climb(_delta: float) -> void:
 	elif not near_hangable:
 		_enter_state(PlayerState.FALL)
 	elif is_jump_pressed:
+		is_jump_pressed = false
 		_enter_state(PlayerState.JUMP)
 		velocity.y = STANDING_JUMP_VELOCITY
 		AudioManager.play_sfx("jump")

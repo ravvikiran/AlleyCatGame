@@ -19,13 +19,15 @@ func _ready() -> void:
 	_difficulty_label = get_node_or_null("DifficultyLabel") as Label
 
 	# Connect signals
-	ScoreManager.score_changed.connect(_on_score_changed)
-	GameManager.lives_changed.connect(_on_lives_changed)
+	if ScoreManager:
+		ScoreManager.score_changed.connect(_on_score_changed)
+	if GameManager:
+		GameManager.lives_changed.connect(_on_lives_changed)
 
 	# Initial display
-	_update_score(ScoreManager.get_score())
-	_update_high_score(ScoreManager.get_high_score())
-	_update_lives(GameManager.lives)
+	_update_score(ScoreManager.get_score() if ScoreManager else 0)
+	_update_high_score(ScoreManager.get_high_score() if ScoreManager else 0)
+	_update_lives(GameManager.lives if GameManager else 9)
 	_update_difficulty()
 
 	if _air_meter:

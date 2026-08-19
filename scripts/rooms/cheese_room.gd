@@ -93,15 +93,19 @@ func _move_mouse(mouse_index: int) -> void:
 		var freddy_pos: Vector2 = _get_hole_world_position(_freddy_hole)
 		var mouse_pos: Vector2 = _get_hole_world_position(current_hole)
 		if freddy_pos.distance_to(mouse_pos) < FLEE_DISTANCE:
-			_mouse_timers[mouse_index].wait_time = MOUSE_MOVE_INTERVAL / MOUSE_FLEE_MULTIPLIER
+			if mouse_index < _mouse_timers.size() and is_instance_valid(_mouse_timers[mouse_index]):
+				_mouse_timers[mouse_index].wait_time = MOUSE_MOVE_INTERVAL / MOUSE_FLEE_MULTIPLIER
 		else:
-			_mouse_timers[mouse_index].wait_time = MOUSE_MOVE_INTERVAL
+			if mouse_index < _mouse_timers.size() and is_instance_valid(_mouse_timers[mouse_index]):
+				_mouse_timers[mouse_index].wait_time = MOUSE_MOVE_INTERVAL
 	
 	# Check for catch
 	_check_catch(mouse_index)
 
 
 func _on_action_pressed() -> void:
+	if not _player:
+		return
 	# Teleport Freddy to a connected hole
 	_freddy_hole = _find_nearest_hole()
 	if _freddy_hole < 0:
@@ -132,8 +136,10 @@ func _check_catch(mouse_index: int) -> void:
 		AudioManager.play_sfx("catch_mouse")
 		ScoreManager.award_points(ScoreManager.ScoreEvent.MOUSE_CATCH)
 		_mouse_positions[mouse_index] = -1  # Mark as caught
-		_mouse_timers[mouse_index].stop()
-		_mouse_timers[mouse_index].queue_free()
+		if mouse_index < _mouse_timers.size() and is_instance_valid(_mouse_timers[mouse_index]):
+			_mouse_timers[mouse_index].stop()
+			_mouse_timers[mouse_index].queue_free()
+			_mouse_timers[mouse_index] = null
 		on_objective_completed()
 
 
@@ -161,4 +167,5 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 
 	# Update Freddy's current hole tracking
-	_freddy_hole = _find_nearest_hole()
+	if _player:
+		_freddy_hole = _find_nearest_hole()

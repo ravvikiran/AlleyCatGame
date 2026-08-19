@@ -68,6 +68,11 @@ func _input(event: InputEvent) -> void:
 			return
 		_restart()
 	elif event is InputEventMouseButton and event.pressed:
+		# Check if click is not on a button
+		if _share_button and _share_button.get_global_rect().has_point(event.position):
+			return
+		if _leaderboard_button and _leaderboard_button.get_global_rect().has_point(event.position):
+			return
 		_restart()
 
 

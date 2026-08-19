@@ -25,9 +25,9 @@ func _ready() -> void:
 
 func save() -> void:
 	# Update cached data with current game state
-	if ScoreManager:
+	if is_instance_valid(ScoreManager):
 		_cached_data["high_score"] = ScoreManager.get_high_score()
-	if DifficultyManager:
+	if is_instance_valid(DifficultyManager):
 		_cached_data["highest_difficulty"] = int(DifficultyManager.current_tier)
 
 	var json_string: String = JSON.stringify(_cached_data, "\t")

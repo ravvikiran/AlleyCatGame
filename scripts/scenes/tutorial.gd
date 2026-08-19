@@ -162,11 +162,14 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	# Tap to advance on non-interactive steps
 	var step_data: Dictionary = STEP_DATA.get(_current_step, {})
-	if not step_data.get("goal", ""):
+	var goal: String = step_data.get("goal", "")
+	if goal == "":
 		if event is InputEventScreenTouch and event.pressed:
 			_advance_step()
+			get_viewport().set_input_as_handled()
 		elif event is InputEventMouseButton and event.pressed:
 			_advance_step()
+			get_viewport().set_input_as_handled()
 
 
 func _show_step(step: TutorialStep) -> void:

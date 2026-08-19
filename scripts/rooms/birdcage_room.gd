@@ -79,6 +79,9 @@ func _free_bird() -> void:
 
 
 func _update_chase_phase(delta: float) -> void:
+	if not _player:
+		return
+
 	_bird_time += delta
 	_bird_change_timer += delta
 
