@@ -16,6 +16,7 @@ var _current_row: int = 0
 var _is_drinking: bool = false
 var _drink_timer: float = 0.0
 var _current_bowl: Dictionary = {}
+var _jump_handled: bool = false
 
 
 func _ready() -> void:
@@ -171,12 +172,17 @@ func _physics_process(delta: float) -> void:
 	if not _player:
 		return
 
-	# Override jump for row navigation (check velocity for jump detection)
-	if _player.current_state == Freddy.PlayerState.JUMP and not _is_drinking:
+	# Override jump for row navigation (only handle once per jump)
+	if _player.current_state == Freddy.PlayerState.JUMP and not _is_drinking and not _jump_handled:
+		_jump_handled = true
 		_current_row = mini(_current_row + 2, ROW_COUNT - 1)
 		_player.position.y = ROW_Y_POSITIONS[_current_row]
 		_player.velocity.y = 0
 		_player.current_state = Freddy.PlayerState.IDLE
+
+	# Reset jump guard when player is back on ground
+	if _player.current_state == Freddy.PlayerState.IDLE or _player.is_on_floor():
+		_jump_handled = false
 
 	# Track current row based on player Y
 	var closest_row: int = 0

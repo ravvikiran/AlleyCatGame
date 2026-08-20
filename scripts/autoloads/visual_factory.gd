@@ -74,7 +74,7 @@ func create_entity_visual(entity_id: String, fallback_color: Color, fallback_siz
 	# Procedural fallback based on entity type
 	var script: GDScript = null
 	match entity_id.to_lower():
-		"dog", "running_dog":
+		"dog", "running_dog", "sleeping_dog":
 			script = _script_dog
 		"spider":
 			script = _script_spider

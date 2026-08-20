@@ -57,6 +57,10 @@ func _ready() -> void:
 
 
 func change_state(new_state: GameState) -> void:
+	# Prevent duplicate game over transitions
+	if new_state == GameState.GAME_OVER and current_state == GameState.GAME_OVER:
+		return
+
 	current_state = new_state
 	state_changed.emit(new_state)
 
@@ -70,10 +74,15 @@ func change_state(new_state: GameState) -> void:
 
 	var scene_path: String = SCENE_MAP.get(new_state, "")
 	if scene_path != "":
-		get_tree().change_scene_to_file(scene_path)
+		var err: Error = get_tree().change_scene_to_file(scene_path)
+		if err != OK:
+			push_error("GameManager: Failed to change scene to '%s' (error %d)" % [scene_path, err])
 
 
 func lose_life() -> void:
+	if current_state == GameState.GAME_OVER:
+		return
+
 	lives -= 1
 	lives_changed.emit(lives)
 
@@ -116,6 +125,7 @@ func reset_game() -> void:
 	ScoreManager.reset()
 	SaveManager.increment_games_played()
 	SaveManager.reset_session_flags()
+	SaveManager.save()
 	lives_changed.emit(lives)
 
 

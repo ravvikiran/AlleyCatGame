@@ -81,10 +81,15 @@ func _setup_enemy_cats() -> void:
 func _setup_player_input() -> void:
 	var touch: CanvasLayer = $UILayer/TouchController
 	if touch:
-		touch.move_input.connect(func(dir): _player.input_direction = dir)
+		touch.move_input.connect(func(dir): if _player: _player.input_direction = dir)
 		touch.jump_pressed.connect(func():
+			if not _player:
+				return
 			_player.is_jump_pressed = true
-			get_tree().create_timer(0.05).timeout.connect(func(): _player.is_jump_pressed = false)
+			get_tree().create_timer(0.05).timeout.connect(func():
+				if is_instance_valid(_player):
+					_player.is_jump_pressed = false
+			)
 		)
 		touch.action_pressed.connect(_on_action_pressed)
 
@@ -247,7 +252,7 @@ func _check_platform() -> void:
 	_player_row = best_row
 
 	# Check if standing on a broken heart (only when not jumping upward)
-	if _player_row < ROW_COUNT and _player.velocity.y >= 0:
+	if _player_row >= 0 and _player_row < ROW_COUNT and _player.velocity.y >= 0:
 		var col: int = _get_heart_column(_player.position.x)
 		if col >= 0 and col < HEARTS_PER_ROW:
 			if not _hearts[_player_row][col]["solid"]:
@@ -266,7 +271,8 @@ func _knock_down_row() -> void:
 
 	_player_row -= 1
 	_player.position.y = ROW_START_Y - _player_row * ROW_SPACING - 30
-	_player.velocity.y = 0
+	_player.velocity = Vector2.ZERO
+	_player.current_state = Freddy.PlayerState.IDLE
 
 
 func _check_felicia() -> void:
@@ -292,5 +298,6 @@ func _complete_love_game() -> void:
 
 
 func _fail_love_game() -> void:
+	_is_complete = true  # Prevent further processing
 	# Return to alleyway without bonus
 	GameManager.change_state(GameManager.GameState.ALLEYWAY_HUB)

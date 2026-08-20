@@ -70,15 +70,24 @@ func _show_error(message: String) -> void:
 
 func _is_valid_email(email: String) -> bool:
 	# Basic email validation
-	if email.length() < 5:
+	if email.length() < 5 or email.length() > 254:
 		return false
 	if not "@" in email:
 		return false
 	var parts: PackedStringArray = email.split("@")
 	if parts.size() != 2:
 		return false
-	if parts[0].length() == 0 or parts[1].length() < 3:
+	var local: String = parts[0]
+	var domain: String = parts[1]
+	if local.length() == 0 or local.length() > 64:
 		return false
-	if not "." in parts[1]:
+	if domain.length() < 3 or domain.length() > 253:
+		return false
+	if not "." in domain:
+		return false
+	# Domain must not start/end with dot or hyphen
+	if domain.begins_with(".") or domain.ends_with("."):
+		return false
+	if domain.begins_with("-") or domain.ends_with("-"):
 		return false
 	return true

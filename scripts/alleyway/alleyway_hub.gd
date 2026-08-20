@@ -58,7 +58,7 @@ func _on_jump_pressed() -> void:
 
 
 func _reset_jump() -> void:
-	if _player:
+	if is_instance_valid(_player):
 		_player.is_jump_pressed = false
 
 

@@ -46,6 +46,7 @@ var _invuln_timer: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	# Replace ColorRect placeholder with proper visual if available
 	_upgrade_visual()
 
@@ -109,11 +110,15 @@ func _physics_process(delta: float) -> void:
 			if _sprite:
 				_sprite.modulate.a = 0.5 if fmod(_invuln_timer, 0.2) < 0.1 else 1.0
 
-	# Update facing direction (visual only - no scale flip for ColorRect)
+	# Update facing direction visual
 	if input_direction.x > 0:
 		facing_right = true
+		if _sprite and _sprite is Node2D:
+			_sprite.scale.x = abs(_sprite.scale.x)
 	elif input_direction.x < 0:
 		facing_right = false
+		if _sprite and _sprite is Node2D:
+			_sprite.scale.x = -abs(_sprite.scale.x)
 
 
 func _state_idle(delta: float) -> void:

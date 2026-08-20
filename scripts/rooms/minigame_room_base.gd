@@ -45,13 +45,18 @@ func _setup_player() -> void:
 	# Connect touch controller
 	var touch: CanvasLayer = get_node_or_null("UILayer/TouchController")
 	if touch:
-			touch.move_input.connect(func(dir): _player.input_direction = dir)
-			touch.jump_pressed.connect(func(): 
+			touch.move_input.connect(func(dir): if _player: _player.input_direction = dir)
+			touch.jump_pressed.connect(func():
+				if not _player:
+					return
 				_player.is_jump_pressed = true
-				get_tree().create_timer(0.05).timeout.connect(func(): _player.is_jump_pressed = false)
+				get_tree().create_timer(0.05).timeout.connect(func():
+					if is_instance_valid(_player):
+						_player.is_jump_pressed = false
+				)
 			)
 			touch.action_pressed.connect(_on_action_pressed)
-			touch.action_held.connect(func(d): _player.action_hold_duration = d)
+			touch.action_held.connect(func(d): if _player: _player.action_hold_duration = d)
 
 
 func _setup_broom() -> void:
@@ -134,11 +139,10 @@ func _create_magic_broom() -> Node2D:
 	return broom
 
 
-func _process_broom(delta: float) -> void:
+func _update_broom(delta: float) -> void:
 	if not _magic_broom or not is_instance_valid(_magic_broom):
 		return
 
-	var state: String = _magic_broom.get_meta("state")
 	var speed: float = _magic_broom.get_meta("speed")
 
 	if _paw_prints.size() > 0:
@@ -211,7 +215,7 @@ func _create_running_dog() -> CharacterBody2D:
 	return dog
 
 
-func _process_dog(delta: float) -> void:
+func _update_dog(delta: float) -> void:
 	if not _running_dog or not is_instance_valid(_running_dog):
 		return
 
@@ -232,5 +236,7 @@ func _on_dog_hit_player(body: Node2D) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_process_broom(delta)
-	_process_dog(delta)
+	if is_complete:
+		return
+	_update_broom(delta)
+	_update_dog(delta)

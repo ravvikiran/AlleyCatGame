@@ -21,8 +21,11 @@ func _ready() -> void:
 	# Connect signals
 	if ScoreManager:
 		ScoreManager.score_changed.connect(_on_score_changed)
+		ScoreManager.high_score_changed.connect(_on_high_score_changed)
 	if GameManager:
 		GameManager.lives_changed.connect(_on_lives_changed)
+	if DifficultyManager:
+		DifficultyManager.difficulty_changed.connect(_on_difficulty_changed)
 
 	# Initial display
 	_update_score(ScoreManager.get_score() if ScoreManager else 0)
@@ -38,8 +41,16 @@ func _on_score_changed(new_score: int) -> void:
 	_update_score(new_score)
 
 
+func _on_high_score_changed(new_high: int) -> void:
+	_update_high_score(new_high)
+
+
 func _on_lives_changed(new_lives: int) -> void:
 	_update_lives(new_lives)
+
+
+func _on_difficulty_changed(_new_tier) -> void:
+	_update_difficulty()
 
 
 func _update_score(score: int) -> void:

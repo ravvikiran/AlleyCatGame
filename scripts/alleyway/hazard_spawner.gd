@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 
 func _on_dog_hit_player(body: Node2D) -> void:
 	if body is Freddy:
-		body.die()
+		body.take_damage()
 
 
 func _start_enemy_cat_spawner() -> void:
@@ -96,8 +96,16 @@ func _start_enemy_cat_spawner() -> void:
 	var cat_timer := Timer.new()
 	add_child(cat_timer)
 	cat_timer.wait_time = randf_range(4.0, 8.0)
-	cat_timer.timeout.connect(_spawn_enemy_cat_popup)
+	cat_timer.one_shot = true
+	cat_timer.timeout.connect(_on_enemy_cat_timer_expired.bind(cat_timer))
 	cat_timer.start()
+
+
+func _on_enemy_cat_timer_expired(timer: Timer) -> void:
+	_spawn_enemy_cat_popup()
+	# Restart with new random interval
+	timer.wait_time = randf_range(4.0, 8.0)
+	timer.start()
 
 
 func _spawn_enemy_cat_popup() -> void:
@@ -111,10 +119,8 @@ func _spawn_enemy_cat_popup() -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player is Freddy:
 		if player.position.distance_to(can.position + Vector2(0, -40)) < 50:
-			# Knock Freddy off
-			player.velocity = Vector2(100, -200)
-			player.current_state = Freddy.PlayerState.FALL
-			AudioManager.play_sfx("hurt")
+			# Knock Freddy off the trash can
+			player.take_damage()
 
 
 # --- Thrown Objects ---
@@ -170,6 +176,6 @@ func _update_thrown_objects(delta: float) -> void:
 
 func _on_thrown_object_hit(body: Node2D, obj: Area2D) -> void:
 	if body is Freddy:
-		body.die()
+		body.take_damage()
 		obj.queue_free()
 		_thrown_objects.erase(obj)

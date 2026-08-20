@@ -302,10 +302,15 @@ func _complete_tutorial() -> void:
 func _show_success(message: String) -> void:
 	if _action_label:
 		_action_label.text = "✓ %s" % message
-	# Use a flag to prevent double-advance during the delay
+	# Briefly pause goal checking to prevent double-advance
 	set_process(false)
-	await get_tree().create_timer(0.8).timeout
-	set_process(true)
+	var timer := get_tree().create_timer(0.8)
+	timer.timeout.connect(_resume_processing, CONNECT_ONE_SHOT)
+
+
+func _resume_processing() -> void:
+	if is_inside_tree():
+		set_process(true)
 
 
 func _update_highlight(step: TutorialStep) -> void:

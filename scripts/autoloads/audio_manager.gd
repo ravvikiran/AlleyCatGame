@@ -124,6 +124,8 @@ func set_sfx_volume(linear: float) -> void:
 func _crossfade_to(new_stream: AudioStream) -> void:
 	if _fade_tween:
 		_fade_tween.kill()
+		# Stop the old fade target to avoid lingering silent playback
+		_music_player_fade.stop()
 
 	# Swap players: current becomes fade-out, new becomes main
 	var temp: AudioStreamPlayer = _music_player

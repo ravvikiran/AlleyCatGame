@@ -62,6 +62,8 @@ func check_high_score() -> bool:
 		high_score = current_score
 		high_score_changed.emit(high_score)
 		new_high_score_achieved.emit()
+		# Persist immediately to avoid data loss on crash
+		SaveManager.save()
 		return true
 	return false
 
@@ -75,12 +77,6 @@ func get_high_score() -> int:
 
 
 func reset() -> void:
-	current_score = 0
-	love_game_multiplier = 1
-	score_changed.emit(current_score)
-
-
-func reset_for_new_game() -> void:
 	current_score = 0
 	love_game_multiplier = 1
 	score_changed.emit(current_score)

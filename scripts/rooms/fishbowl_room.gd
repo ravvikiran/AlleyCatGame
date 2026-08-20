@@ -107,15 +107,14 @@ func _update_fish(delta: float) -> void:
 		fish["position"] += fish["velocity"] * delta
 
 		# Bounce off aquarium walls
-		var pos: Vector2 = fish["position"]
-		if pos.x < AQUARIUM_BOUNDS.position.x or pos.x > AQUARIUM_BOUNDS.end.x:
+		if fish["position"].x < AQUARIUM_BOUNDS.position.x or fish["position"].x > AQUARIUM_BOUNDS.end.x:
 			fish["velocity"].x *= -1
-		if pos.y < AQUARIUM_BOUNDS.position.y or pos.y > AQUARIUM_BOUNDS.end.y:
+		if fish["position"].y < AQUARIUM_BOUNDS.position.y or fish["position"].y > AQUARIUM_BOUNDS.end.y:
 			fish["velocity"].y *= -1
 
-		# Clamp position
-		fish["position"].x = clampf(pos.x, AQUARIUM_BOUNDS.position.x, AQUARIUM_BOUNDS.end.x)
-		fish["position"].y = clampf(pos.y, AQUARIUM_BOUNDS.position.y, AQUARIUM_BOUNDS.end.y)
+		# Clamp position after bounce
+		fish["position"].x = clampf(fish["position"].x, AQUARIUM_BOUNDS.position.x, AQUARIUM_BOUNDS.end.x)
+		fish["position"].y = clampf(fish["position"].y, AQUARIUM_BOUNDS.position.y, AQUARIUM_BOUNDS.end.y)
 
 		# Random direction change
 		if randf() < 0.01:
@@ -127,14 +126,14 @@ func _update_eels(delta: float) -> void:
 		eel["position"] += eel["velocity"] * delta
 
 		# Bounce off walls
-		var pos: Vector2 = eel["position"]
-		if pos.x < AQUARIUM_BOUNDS.position.x or pos.x > AQUARIUM_BOUNDS.end.x:
+		if eel["position"].x < AQUARIUM_BOUNDS.position.x or eel["position"].x > AQUARIUM_BOUNDS.end.x:
 			eel["velocity"].x *= -1
-		if pos.y < AQUARIUM_BOUNDS.position.y or pos.y > AQUARIUM_BOUNDS.end.y:
+		if eel["position"].y < AQUARIUM_BOUNDS.position.y or eel["position"].y > AQUARIUM_BOUNDS.end.y:
 			eel["velocity"].y *= -1
 
-		eel["position"].x = clampf(pos.x, AQUARIUM_BOUNDS.position.x, AQUARIUM_BOUNDS.end.x)
-		eel["position"].y = clampf(pos.y, AQUARIUM_BOUNDS.position.y, AQUARIUM_BOUNDS.end.y)
+		# Clamp position after bounce
+		eel["position"].x = clampf(eel["position"].x, AQUARIUM_BOUNDS.position.x, AQUARIUM_BOUNDS.end.x)
+		eel["position"].y = clampf(eel["position"].y, AQUARIUM_BOUNDS.position.y, AQUARIUM_BOUNDS.end.y)
 
 
 func _check_fish_collision() -> void:

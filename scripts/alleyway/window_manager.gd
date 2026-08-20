@@ -127,9 +127,14 @@ func _ensure_one_open() -> void:
 	for window in _windows:
 		if window.get_meta("is_open"):
 			return
-	# None open, force one
+	# None open, force one (skip Felicia windows)
 	if _windows.size() > 0:
-		_open_window(randi() % _windows.size())
+		var non_felicia: Array = []
+		for i in range(_windows.size()):
+			if not _windows[i].get_meta("is_felicia", false):
+				non_felicia.append(i)
+		if non_felicia.size() > 0:
+			_open_window(non_felicia.pick_random())
 
 
 func _throw_object(window: Area2D) -> void:
@@ -154,6 +159,9 @@ func _on_window_body_entered(body: Node2D, window_index: int) -> void:
 	# Must be falling (moving downward) to enter
 	if body.velocity.y <= 0:
 		return
+
+	# Close window after entry to prevent double-triggers
+	window.set_meta("is_open", false)
 
 	# Enter the window
 	if window.get_meta("is_felicia", false):

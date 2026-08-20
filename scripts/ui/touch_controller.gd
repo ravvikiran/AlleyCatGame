@@ -52,6 +52,8 @@ func _ready() -> void:
 
 func _calculate_regions() -> void:
 	_screen_size = get_viewport().get_visible_rect().size
+	if _screen_size.x <= 0 or _screen_size.y <= 0:
+		return
 	# Joystick: left 35% of screen, bottom 40%
 	_joystick_region = Rect2(0, _screen_size.y * 0.6, _screen_size.x * 0.35, _screen_size.y * 0.4)
 	_joystick_center = _joystick_region.get_center()

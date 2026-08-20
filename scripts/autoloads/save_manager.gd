@@ -100,7 +100,7 @@ func _merge_dict(base: Dictionary, override: Dictionary) -> void:
 	for key in override:
 		if base.has(key) and base[key] is Dictionary and override[key] is Dictionary:
 			_merge_dict(base[key], override[key])
-		else:
+		elif override[key] != null:
 			base[key] = override[key]
 
 

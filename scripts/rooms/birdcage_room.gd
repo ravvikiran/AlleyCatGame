@@ -105,5 +105,6 @@ func _update_chase_phase(delta: float) -> void:
 
 
 func _catch_bird() -> void:
+	_phase = Phase.PUSH  # Reset phase to stop chase processing
 	AudioManager.play_sfx("catch_mouse")
 	on_objective_completed()

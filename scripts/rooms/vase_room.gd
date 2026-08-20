@@ -44,6 +44,7 @@ func _setup_spider() -> void:
 
 	var hitbox := Area2D.new()
 	hitbox.name = "Hitbox"
+	hitbox.monitoring = true
 	var hb_col := CollisionShape2D.new()
 	hb_col.shape = shape.duplicate()
 	hitbox.add_child(hb_col)
