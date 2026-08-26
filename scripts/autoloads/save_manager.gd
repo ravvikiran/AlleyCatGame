@@ -1,10 +1,12 @@
 extends Node
 ## SaveManager - Local persistence using JSON (Autoload Singleton)
-## Stores high scores, settings, and play statistics.
+## Stores high scores, settings, play statistics, achievements, daily challenges, and progression.
 
 const SAVE_PATH: String = "user://midnight_prowl_save.json"
+const SAVE_VERSION: int = 2  # Increment when adding breaking changes
 
 const DEFAULT_DATA: Dictionary = {
+	"save_version": 2,
 	"high_score": 0,
 	"highest_difficulty": 0,
 	"total_games_played": 0,
@@ -12,7 +14,21 @@ const DEFAULT_DATA: Dictionary = {
 		"music_volume": 0.8,
 		"sfx_volume": 1.0,
 		"joystick_opacity": 0.6,
-	}
+		"haptic_enabled": true,
+		"screen_shake_enabled": true,
+		"show_combo_effects": true,
+		"show_particles": true,
+	},
+	# Achievement system
+	"achievements_unlocked": {},
+	"achievement_progress": {},
+	# Daily challenge / streak
+	"daily_streak": 0,
+	"last_play_date": "",
+	"daily_completed_today": false,
+	"daily_completed_date": "",
+	# All-time stats
+	"stats_all_time": {},
 }
 
 var _cached_data: Dictionary = {}
@@ -25,10 +41,27 @@ func _ready() -> void:
 
 func save() -> void:
 	# Update cached data with current game state
+	_cached_data["save_version"] = SAVE_VERSION
 	if is_instance_valid(ScoreManager):
 		_cached_data["high_score"] = ScoreManager.get_high_score()
 	if is_instance_valid(DifficultyManager):
 		_cached_data["highest_difficulty"] = int(DifficultyManager.current_tier)
+
+	# Merge in data from new systems
+	if Engine.has_singleton("AchievementManager") or get_node_or_null("/root/AchievementManager"):
+		var ach_data: Dictionary = AchievementManager.save_data()
+		for key in ach_data:
+			_cached_data[key] = ach_data[key]
+
+	if Engine.has_singleton("DailyChallenge") or get_node_or_null("/root/DailyChallenge"):
+		var daily_data: Dictionary = DailyChallenge.save_data()
+		for key in daily_data:
+			_cached_data[key] = daily_data[key]
+
+	if Engine.has_singleton("StatsTracker") or get_node_or_null("/root/StatsTracker"):
+		var stats_data: Dictionary = StatsTracker.save_data()
+		for key in stats_data:
+			_cached_data[key] = stats_data[key]
 
 	var json_string: String = JSON.stringify(_cached_data, "\t")
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)

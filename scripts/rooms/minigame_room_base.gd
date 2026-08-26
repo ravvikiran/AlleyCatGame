@@ -15,6 +15,7 @@ signal objective_progressed(current: int, total: int)
 var objectives_completed: int = 0
 var elapsed_time: float = 0.0
 var is_complete: bool = false
+var _player_took_damage: bool = false
 
 var _player: Freddy
 var _magic_broom: Node2D
@@ -42,6 +43,7 @@ func _setup_player() -> void:
 		push_warning("MinigameRoomBase: No Freddy node found in scene.")
 		return
 	_player.died.connect(_on_player_death)
+	_player.hurt.connect(_on_player_hurt)
 	# Connect touch controller
 	var touch: CanvasLayer = get_node_or_null("UILayer/TouchController")
 	if touch:
@@ -93,13 +95,28 @@ func _complete_room() -> void:
 	ScoreManager.award_points(ScoreManager.ScoreEvent.MINIGAME_COMPLETE)
 	ScoreManager.award_time_bonus(time_remaining)
 
+	# Track stats (check if flawless - no damage taken this room)
+	var was_flawless: bool = not _player_took_damage
+	var room_name: String = get_tree().current_scene.scene_file_path.get_file().get_basename()
+	StatsTracker.track_room_completed(room_name, elapsed_time, was_flawless)
+
+	# Juice: level up effect for room completion
+	ScreenEffects.level_up_effect()
+	if _player:
+		ParticleEffects.spawn_level_up_burst(_player.global_position)
+	HapticFeedback.success()
+
 	# Transition back to alleyway
 	GameManager.complete_minigame()
 
 
 func _on_player_death() -> void:
 	# Handled by Freddy's dead state → GameManager.lose_life()
-	pass
+	_player_took_damage = true
+
+
+func _on_player_hurt() -> void:
+	_player_took_damage = true
 
 
 func _on_action_pressed() -> void:

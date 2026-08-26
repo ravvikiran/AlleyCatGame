@@ -132,6 +132,8 @@ func _state_idle(delta: float) -> void:
 		_enter_state(PlayerState.JUMP)
 		velocity.y = STANDING_JUMP_VELOCITY
 		AudioManager.play_sfx("jump")
+		StatsTracker.track_jump()
+		HapticFeedback.light()
 	elif input_direction.x != 0:
 		_enter_state(PlayerState.WALK)
 	elif not is_on_floor():
@@ -212,6 +214,14 @@ func _state_fall(delta: float) -> void:
 
 	if is_on_floor():
 		AudioManager.play_sfx("land")
+		# Juice: dust cloud and screen shake on hard landing
+		var fall_speed: float = velocity.y
+		if fall_speed > 400:
+			ParticleEffects.spawn_dust_cloud(global_position + Vector2(0, 20))
+			ScreenEffects.shake_small()
+			HapticFeedback.light()
+		elif fall_speed > 200:
+			ParticleEffects.spawn_dust_cloud(global_position + Vector2(0, 20), Color(0.6, 0.55, 0.4, 0.5))
 		if input_direction.x != 0:
 			_enter_state(PlayerState.WALK)
 		else:
@@ -320,6 +330,11 @@ func take_damage() -> void:
 		return
 	hurt.emit()
 	AudioManager.play_sfx("hurt")
+	# Juice: screen shake, damage vignette, haptic
+	ScreenEffects.shake_medium()
+	ScreenEffects.damage_vignette()
+	HapticFeedback.heavy()
+	StatsTracker.track_damage()
 	_hurt_timer = 0.5
 	velocity = Vector2(-200 if facing_right else 200, -300)
 	_enter_state(PlayerState.HURT)
@@ -330,6 +345,11 @@ func die() -> void:
 		return
 	died.emit()
 	AudioManager.play_sfx("meow_death")
+	# Juice: death flash, particles, haptic
+	ScreenEffects.death_flash()
+	ParticleEffects.spawn_death_particles(global_position)
+	HapticFeedback.death()
+	StatsTracker.track_death("unknown")
 	_dead_timer = 1.0
 	velocity = Vector2(0, -200)
 	_enter_state(PlayerState.DEAD)

@@ -134,7 +134,26 @@ func _check_catch(mouse_index: int) -> void:
 	if _freddy_hole >= 0 and _mouse_positions[mouse_index] == _freddy_hole:
 		# Caught a mouse!
 		AudioManager.play_sfx("catch_mouse")
-		ScoreManager.award_points(ScoreManager.ScoreEvent.MOUSE_CATCH)
+
+		# Combo system integration
+		var catch_pos: Vector2 = _get_hole_world_position(_freddy_hole)
+		var combo_result: Dictionary = ComboManager.register_catch(catch_pos)
+		var multiplier: float = combo_result.get("multiplier", 1.0)
+		var bonus: int = combo_result.get("bonus_points", 0)
+
+		ScoreManager.award_points(ScoreManager.ScoreEvent.MOUSE_CATCH, bonus)
+
+		# Juice effects
+		ScreenEffects.catch_effect()
+		ParticleEffects.spawn_catch_sparkle(catch_pos)
+		ParticleEffects.spawn_score_pop(catch_pos + Vector2(0, -30),
+			"+%d" % int(100 * multiplier), Color(1, 0.9, 0.2))
+		HapticFeedback.combo_tap(combo_result.get("combo", 1))
+
+		# Stats tracking
+		StatsTracker.track_mouse_caught()
+		StatsTracker.track_combo(combo_result.get("combo", 1))
+
 		_mouse_positions[mouse_index] = -1  # Mark as caught
 		if mouse_index < _mouse_timers.size() and is_instance_valid(_mouse_timers[mouse_index]):
 			_mouse_timers[mouse_index].stop()

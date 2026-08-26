@@ -67,6 +67,7 @@ func change_state(new_state: GameState) -> void:
 	if new_state == GameState.GAME_OVER:
 		game_over.emit()
 		ScoreManager.check_high_score()
+		StatsTracker.track_score(ScoreManager.get_score())
 		SaveManager.save()
 		# Submit score to local leaderboard
 		if LeaderboardManager.is_player_registered():
@@ -74,9 +75,14 @@ func change_state(new_state: GameState) -> void:
 
 	var scene_path: String = SCENE_MAP.get(new_state, "")
 	if scene_path != "":
-		var err: Error = get_tree().change_scene_to_file(scene_path)
-		if err != OK:
-			push_error("GameManager: Failed to change scene to '%s' (error %d)" % [scene_path, err])
+		# Use transition effects for scene changes
+		var transition_type = _get_transition_type(new_state)
+		if is_instance_valid(TransitionManager) and TransitionManager.has_method("transition_to_scene"):
+			TransitionManager.transition_to_scene(scene_path, transition_type, 0.35)
+		else:
+			var err: Error = get_tree().change_scene_to_file(scene_path)
+			if err != OK:
+				push_error("GameManager: Failed to change scene to '%s' (error %d)" % [scene_path, err])
 
 
 func lose_life() -> void:
@@ -123,6 +129,9 @@ func reset_game() -> void:
 	felicia_window_active = false
 	DifficultyManager.reset()
 	ScoreManager.reset()
+	ComboManager.reset()
+	StatsTracker.reset_session()
+	DailyChallenge.reset_session()
 	SaveManager.increment_games_played()
 	SaveManager.reset_session_flags()
 	SaveManager.save()
@@ -137,3 +146,20 @@ func _notification(what: int) -> void:
 		if current_state == GameState.TITLE_SCREEN:
 			SaveManager.save()
 			get_tree().quit()
+
+
+func _get_transition_type(state: GameState) -> int:
+	## Choose appropriate transition effect based on destination.
+	match state:
+		GameState.GAME_OVER:
+			return 0  # FADE_BLACK - dramatic
+		GameState.TITLE_SCREEN:
+			return 0  # FADE_BLACK
+		GameState.ALLEYWAY_HUB:
+			return 2  # CIRCLE_CLOSE - classic retro feel
+		GameState.LOVE_GAME:
+			return 1  # FADE_WHITE - romantic
+		_:
+			if state in MINIGAME_STATES:
+				return 3  # SLIDE_LEFT - entering a room
+			return 0  # FADE_BLACK default
