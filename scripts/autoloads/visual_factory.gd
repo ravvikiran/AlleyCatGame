@@ -31,26 +31,44 @@ func _safe_load(path: String) -> GDScript:
 
 # --- Character Visuals ---
 
+## Target on-screen height (px) for characters so different-sized source art matches.
+const CHARACTER_TARGET_HEIGHT: float = 64.0
+const ENTITY_TARGET_HEIGHT: float = 44.0
+
+
 func create_freddy_visual() -> Node2D:
 	## Create Freddy's visual. Uses real sprite if available, otherwise procedural cat shape.
-	
-	# Try SpriteFrames resource
-	var sprite_frames := AssetLoader.load_character_spriteframes("freddy")
+	return create_character_visual("freddy", Color(0, 1, 1, 1))
+
+
+func create_character_visual(character_id: String, fallback_color: Color) -> Node2D:
+	## Create an animated character (Freddy, Felicia) from a SpriteFrames resource,
+	## falling back to a single texture then a procedural cat shape.
+
+	# Try SpriteFrames resource (animated)
+	var sprite_frames := AssetLoader.load_character_spriteframes(character_id)
 	if sprite_frames:
 		var sprite := AnimatedSprite2D.new()
 		sprite.sprite_frames = sprite_frames
-		sprite.play("idle")
+		if sprite_frames.has_animation("idle"):
+			sprite.play("idle")
+		else:
+			var anims := sprite_frames.get_animation_names()
+			if anims.size() > 0:
+				sprite.play(anims[0])
+		_scale_to_height(sprite, _spriteframes_height(sprite_frames), CHARACTER_TARGET_HEIGHT)
 		return sprite
 
 	# Try single texture
-	var texture := AssetLoader.load_character_texture("freddy", "idle")
+	var texture := AssetLoader.load_character_texture(character_id, "idle")
 	if texture:
 		var sprite := Sprite2D.new()
 		sprite.texture = texture
+		_scale_to_height(sprite, texture.get_height(), CHARACTER_TARGET_HEIGHT)
 		return sprite
 
 	# Procedural placeholder: cat-shaped
-	return _create_procedural_node(_script_cat, Color(0, 1, 1, 1), Vector2(40, 60))
+	return _create_procedural_node(_script_cat, fallback_color, Vector2(40, 60))
 
 
 func create_entity_visual(entity_id: String, fallback_color: Color, fallback_size: Vector2) -> Node2D:
@@ -61,6 +79,9 @@ func create_entity_visual(entity_id: String, fallback_color: Color, fallback_siz
 	if texture:
 		var sprite := Sprite2D.new()
 		sprite.texture = texture
+		# Scale small pixel tiles up to match intended entity size
+		var target_h: float = maxf(fallback_size.y, ENTITY_TARGET_HEIGHT)
+		_scale_to_height(sprite, texture.get_height(), target_h)
 		return sprite
 
 	# Try scene
@@ -98,6 +119,9 @@ func create_environment_visual(env_name: String, fallback_color: Color, fallback
 	if texture:
 		var sprite := Sprite2D.new()
 		sprite.texture = texture
+		# Scale environment art to requested footprint (match width for tiles/platforms)
+		if fallback_size.x > 0 and texture.get_width() > 0:
+			sprite.scale = Vector2.ONE * (fallback_size.x / float(texture.get_width()))
 		return sprite
 
 	# Fallback: colored rect
@@ -141,3 +165,25 @@ func _create_colored_rect(color: Color, size: Vector2) -> Node2D:
 	rect.position = -size / 2.0
 	container.add_child(rect)
 	return container
+
+
+func _scale_to_height(node: Node2D, source_height: float, target_height: float) -> void:
+	## Uniformly scale a sprite so its source pixel height matches target on-screen height.
+	if source_height <= 0:
+		return
+	var factor: float = target_height / source_height
+	node.scale = Vector2(factor, factor)
+
+
+func _spriteframes_height(frames: SpriteFrames) -> float:
+	## Return the pixel height of the first frame of a SpriteFrames resource.
+	var names := frames.get_animation_names()
+	if names.size() == 0:
+		return 32.0
+	var anim: String = "idle" if frames.has_animation("idle") else names[0]
+	if frames.get_frame_count(anim) == 0:
+		return 32.0
+	var tex := frames.get_frame_texture(anim, 0)
+	if tex:
+		return float(tex.get_height())
+	return 32.0

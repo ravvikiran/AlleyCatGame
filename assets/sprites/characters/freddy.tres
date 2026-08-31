@@ -1,0 +1,31 @@
+[gd_resource type="SpriteFrames" load_steps=11 format=3]
+
+[ext_resource type="Texture2D" uid="uid://2c2a11df3c84" path="res://assets/sprites/freddy/idle_0.png" id="1_frame"]
+[ext_resource type="Texture2D" uid="uid://5e2e014d8110" path="res://assets/sprites/freddy/idle_1.png" id="2_frame"]
+[ext_resource type="Texture2D" uid="uid://1acc970cf5cc" path="res://assets/sprites/freddy/idle_2.png" id="3_frame"]
+[ext_resource type="Texture2D" uid="uid://49d38945f05b" path="res://assets/sprites/freddy/idle_3.png" id="4_frame"]
+[ext_resource type="Texture2D" uid="uid://218c6ba7d49c" path="res://assets/sprites/freddy/idle_4.png" id="5_frame"]
+[ext_resource type="Texture2D" uid="uid://9f0866a15261" path="res://assets/sprites/freddy/idle_5.png" id="6_frame"]
+[ext_resource type="Texture2D" uid="uid://4e1019dbf7a7" path="res://assets/sprites/freddy/idle_6.png" id="7_frame"]
+[ext_resource type="Texture2D" uid="uid://0d394deeed88" path="res://assets/sprites/freddy/idle_7.png" id="8_frame"]
+[ext_resource type="Texture2D" uid="uid://7ee2e94079aa" path="res://assets/sprites/freddy/idle_8.png" id="9_frame"]
+[ext_resource type="Texture2D" uid="uid://209d49d35179" path="res://assets/sprites/freddy/idle_9.png" id="10_frame"]
+
+[resource]
+animations = [{
+"frames": [
+{"duration": 1.0, "texture": ExtResource("1_frame")},
+{"duration": 1.0, "texture": ExtResource("2_frame")},
+{"duration": 1.0, "texture": ExtResource("3_frame")},
+{"duration": 1.0, "texture": ExtResource("4_frame")},
+{"duration": 1.0, "texture": ExtResource("5_frame")},
+{"duration": 1.0, "texture": ExtResource("6_frame")},
+{"duration": 1.0, "texture": ExtResource("7_frame")},
+{"duration": 1.0, "texture": ExtResource("8_frame")},
+{"duration": 1.0, "texture": ExtResource("9_frame")},
+{"duration": 1.0, "texture": ExtResource("10_frame")}
+],
+"loop": true,
+"name": &"idle",
+"speed": 12.0
+}]

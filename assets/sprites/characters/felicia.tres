@@ -1,0 +1,31 @@
+[gd_resource type="SpriteFrames" load_steps=11 format=3]
+
+[ext_resource type="Texture2D" uid="uid://8824d127cf26" path="res://assets/sprites/felicia/idle_0.png" id="1_frame"]
+[ext_resource type="Texture2D" uid="uid://e2c0c12f1b2e" path="res://assets/sprites/felicia/idle_1.png" id="2_frame"]
+[ext_resource type="Texture2D" uid="uid://98e595969741" path="res://assets/sprites/felicia/idle_2.png" id="3_frame"]
+[ext_resource type="Texture2D" uid="uid://220b190691d0" path="res://assets/sprites/felicia/idle_3.png" id="4_frame"]
+[ext_resource type="Texture2D" uid="uid://462db6c2b069" path="res://assets/sprites/felicia/idle_4.png" id="5_frame"]
+[ext_resource type="Texture2D" uid="uid://4460adb70879" path="res://assets/sprites/felicia/idle_5.png" id="6_frame"]
+[ext_resource type="Texture2D" uid="uid://5695ed5097d4" path="res://assets/sprites/felicia/idle_6.png" id="7_frame"]
+[ext_resource type="Texture2D" uid="uid://5218719078b2" path="res://assets/sprites/felicia/idle_7.png" id="8_frame"]
+[ext_resource type="Texture2D" uid="uid://30d143ab6865" path="res://assets/sprites/felicia/idle_8.png" id="9_frame"]
+[ext_resource type="Texture2D" uid="uid://bb76efe85b29" path="res://assets/sprites/felicia/idle_9.png" id="10_frame"]
+
+[resource]
+animations = [{
+"frames": [
+{"duration": 1.0, "texture": ExtResource("1_frame")},
+{"duration": 1.0, "texture": ExtResource("2_frame")},
+{"duration": 1.0, "texture": ExtResource("3_frame")},
+{"duration": 1.0, "texture": ExtResource("4_frame")},
+{"duration": 1.0, "texture": ExtResource("5_frame")},
+{"duration": 1.0, "texture": ExtResource("6_frame")},
+{"duration": 1.0, "texture": ExtResource("7_frame")},
+{"duration": 1.0, "texture": ExtResource("8_frame")},
+{"duration": 1.0, "texture": ExtResource("9_frame")},
+{"duration": 1.0, "texture": ExtResource("10_frame")}
+],
+"loop": true,
+"name": &"idle",
+"speed": 10.0
+}]
