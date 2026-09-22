@@ -63,8 +63,10 @@ func _ready() -> void:
 	# Connect buttons
 	if _share_button:
 		_share_button.pressed.connect(_on_share_pressed)
+		UITheme.attach_button_feedback(_share_button, false)  # handler already fires haptic
 	if _leaderboard_button:
 		_leaderboard_button.pressed.connect(_on_leaderboard_pressed)
+		UITheme.attach_button_feedback(_leaderboard_button, false)
 
 	# Trigger haptic
 	HapticFeedback.heavy()
@@ -121,61 +123,74 @@ func _restart() -> void:
 func _create_stats_display() -> void:
 	var stats: Dictionary = StatsTracker.get_session_stats()
 
+	# Centered card that sits in the gap between the score cluster (ends ~y=438)
+	# and the action buttons (start y=880). Two responsive columns keep the whole
+	# session visible without scrolling.
+	const CARD_W := 760
+	const CARD_X := (1920 - CARD_W) / 2
 	_stats_container = VBoxContainer.new()
 	_stats_container.name = "StatsContainer"
-	_stats_container.position = Vector2(100, 500)
-	_stats_container.custom_minimum_size = Vector2(400, 300)
-	_stats_container.add_theme_constant_override("separation", 6)
+	_stats_container.position = Vector2(CARD_X, 478)
+	_stats_container.custom_minimum_size = Vector2(CARD_W, 360)
+	_stats_container.add_theme_constant_override("separation", UITheme.SPACE_S)
 	add_child(_stats_container)
 
-	# Stats header
+	# Section header
 	var header := Label.new()
 	header.text = "SESSION STATS"
-	header.add_theme_font_size_override("font_size", 20)
-	header.add_theme_color_override("font_color", Color(0.6, 0.8, 1.0))
+	header.add_theme_font_size_override("font_size", UITheme.FS_H3)
+	header.add_theme_color_override("font_color", UITheme.COLOR_INFO)
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stats_container.add_child(header)
 
-	# Individual stats
-	_add_stat_row("🐭 Mice Caught", str(stats.get("mice_caught", 0)))
-	_add_stat_row("🏠 Rooms Completed", str(stats.get("rooms_completed", 0)))
-	_add_stat_row("💕 Love Games Won", str(stats.get("love_games_won", 0)))
-	_add_stat_row("⚡ Best Combo", "%dx" % stats.get("best_combo", 0))
-	_add_stat_row("⏱️ Time Played", _format_time(stats.get("time_played", 0.0)))
-	_add_stat_row("🦶 Jumps", str(stats.get("jumps", 0)))
+	# Two-column grid so twice the info fits per vertical space.
+	var grid := GridContainer.new()
+	grid.name = "StatsGrid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", UITheme.SPACE_XL)
+	grid.add_theme_constant_override("v_separation", UITheme.SPACE_XS)
+	_stats_container.add_child(grid)
 
-	# Best room time if any
+	# Headline outcomes first — what the player cares about most.
+	_add_stat_cell(grid, "🐭 Mice Caught", str(stats.get("mice_caught", 0)), true)
+	_add_stat_cell(grid, "⚡ Best Combo", "%dx" % stats.get("best_combo", 0), true)
+	_add_stat_cell(grid, "🏠 Rooms Cleared", str(stats.get("rooms_completed", 0)), true)
+	_add_stat_cell(grid, "💕 Love Games Won", str(stats.get("love_games_won", 0)), true)
+
+	# Secondary session detail.
+	_add_stat_cell(grid, "⏱️ Time Played", _format_time(stats.get("time_played", 0.0)), false)
+	_add_stat_cell(grid, "🦶 Jumps", str(stats.get("jumps", 0)), false)
+	_add_stat_cell(grid, "📈 Difficulty", DifficultyManager.get_tier_name(), false)
+
+	# Conditional highlights — only shown when earned, so they read as achievements.
 	var fastest: float = stats.get("fastest_room_time", INF)
 	if fastest < INF:
-		_add_stat_row("🏎️ Fastest Room", "%.1fs" % fastest)
-
-	# Flawless rooms
+		_add_stat_cell(grid, "🏎️ Fastest Room", "%.1fs" % fastest, false)
 	var flawless: int = stats.get("flawless_rooms", 0)
 	if flawless > 0:
-		_add_stat_row("✨ Flawless Rooms", str(flawless))
-
-	# Difficulty reached
-	_add_stat_row("📈 Difficulty", DifficultyManager.get_tier_name())
+		_add_stat_cell(grid, "✨ Flawless Rooms", str(flawless), false)
 
 
-func _add_stat_row(label_text: String, value_text: String) -> void:
-	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(380, 24)
+func _add_stat_cell(grid: GridContainer, label_text: String, value_text: String, headline: bool) -> void:
+	var cell := HBoxContainer.new()
+	cell.custom_minimum_size = Vector2(350, 30)
 
 	var name_label := Label.new()
 	name_label.text = label_text
-	name_label.add_theme_font_size_override("font_size", 16)
-	name_label.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
+	name_label.add_theme_font_size_override("font_size", UITheme.FS_BODY if headline else UITheme.FS_LABEL)
+	name_label.add_theme_color_override("font_color", UITheme.COLOR_TEXT if headline else UITheme.COLOR_TEXT_MUTED)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(name_label)
+	cell.add_child(name_label)
 
 	var value_label := Label.new()
 	value_label.text = value_text
-	value_label.add_theme_font_size_override("font_size", 16)
-	value_label.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
+	# Headline values pop in gold; secondary values stay calm so the eye ranks them.
+	value_label.add_theme_font_size_override("font_size", UITheme.FS_BODY_LG if headline else UITheme.FS_BODY)
+	value_label.add_theme_color_override("font_color", UITheme.COLOR_GOLD if headline else UITheme.COLOR_TEXT)
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value_label)
+	cell.add_child(value_label)
 
-	_stats_container.add_child(row)
+	grid.add_child(cell)
 
 
 # --- Motivational Message ---
@@ -183,14 +198,17 @@ func _add_stat_row(label_text: String, value_text: String) -> void:
 func _create_motivation_message(score: int, is_new_high: bool) -> void:
 	_motivation_label = Label.new()
 	_motivation_label.name = "MotivationLabel"
-	_motivation_label.position = Vector2(100, 900)
-	_motivation_label.custom_minimum_size = Vector2(800, 60)
-	_motivation_label.add_theme_font_size_override("font_size", 22)
+	# Sits between the stats card (ends ~y=838) and the action buttons (y=880).
+	_motivation_label.position = Vector2(460, 838)
+	_motivation_label.custom_minimum_size = Vector2(1000, 36)
+	_motivation_label.size = Vector2(1000, 36)
+	_motivation_label.add_theme_font_size_override("font_size", UITheme.FS_BODY_LG)
+	_motivation_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var message: String = _get_motivation_message(score, is_new_high)
 	_motivation_label.text = message
-	_motivation_label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
-	_motivation_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_motivation_label.add_theme_color_override("font_color", UITheme.COLOR_INFO)
+	_motivation_label.add_theme_color_override("font_shadow_color", UITheme.COLOR_SHADOW)
 	_motivation_label.add_theme_constant_override("shadow_offset_x", 1)
 	_motivation_label.add_theme_constant_override("shadow_offset_y", 1)
 	add_child(_motivation_label)
@@ -252,8 +270,8 @@ func _animate_new_high_score() -> void:
 		return
 	# Pulsing golden glow effect
 	var tween := create_tween().set_loops()
-	tween.tween_property(_new_high_label, "modulate", Color(1, 1, 0.5), 0.5)
-	tween.tween_property(_new_high_label, "modulate", Color(1, 0.8, 0.2), 0.5)
+	tween.tween_property(_new_high_label, "modulate", UITheme.COLOR_GOLD.lightened(0.35), 0.5)
+	tween.tween_property(_new_high_label, "modulate", UITheme.COLOR_WARNING, 0.5)
 	# Scale bounce
 	_new_high_label.pivot_offset = _new_high_label.size / 2
 	var scale_tween := create_tween()

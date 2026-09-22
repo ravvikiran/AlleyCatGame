@@ -74,10 +74,29 @@ func _process(delta: float) -> void:
 			_apply_shake_offset(offset)
 
 
+# --- Accessibility ---
+
+func _shake_allowed() -> bool:
+	## Screen shake is a vestibular trigger; suppress it under reduce_motion
+	## or when the player disabled shake explicitly.
+	if not SaveManager.get_setting("screen_shake_enabled"):
+		return false
+	if SaveManager.get_setting("reduce_motion"):
+		return false
+	return true
+
+
+func _flash_allowed() -> bool:
+	## Full-screen flashes are a photosensitivity trigger; suppress under reduce_motion.
+	return not SaveManager.get_setting("reduce_motion")
+
+
 # --- Public API ---
 
 func shake(intensity: float = 8.0, duration: float = 0.3) -> void:
 	## Shake the screen. Great for hits, explosions, landing hard.
+	if not _shake_allowed():
+		return
 	_shake_intensity = clampf(intensity, 0.0, MAX_SHAKE_OFFSET)
 	_shake_duration = duration
 	_shake_timer = duration
@@ -102,7 +121,7 @@ func shake_heavy() -> void:
 
 func flash_white(duration: float = 0.1) -> void:
 	## Brief white flash for catches, achievements, power-ups.
-	if not _flash_rect:
+	if not _flash_rect or not _flash_allowed():
 		return
 	_flash_rect.color = Color(1, 1, 1, 0.7)
 	var tween := create_tween()
@@ -111,7 +130,7 @@ func flash_white(duration: float = 0.1) -> void:
 
 func flash_color(color: Color, duration: float = 0.15) -> void:
 	## Flash a specific color (gold for combos, red for damage).
-	if not _flash_rect:
+	if not _flash_rect or not _flash_allowed():
 		return
 	_flash_rect.color = Color(color.r, color.g, color.b, 0.5)
 	var tween := create_tween()
@@ -120,7 +139,7 @@ func flash_color(color: Color, duration: float = 0.15) -> void:
 
 func damage_vignette(duration: float = 0.4) -> void:
 	## Red vignette pulse when taking damage.
-	if not _vignette_rect:
+	if not _vignette_rect or not _flash_allowed():
 		return
 	_vignette_rect.color = Color(0.8, 0.0, 0.0, 0.4)
 	var tween := create_tween()

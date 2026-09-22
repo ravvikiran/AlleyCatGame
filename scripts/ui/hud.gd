@@ -68,7 +68,7 @@ func _process(_delta: float) -> void:
 		_combo_timer_bar.value = ComboManager.get_time_fraction() * 100.0
 		# Flash warning when about to expire
 		if ComboManager.is_warning():
-			_combo_timer_bar.modulate = Color(1, 0.3, 0.3) if fmod(Time.get_ticks_msec() / 1000.0, 0.3) < 0.15 else Color(1, 1, 1)
+			_combo_timer_bar.modulate = UITheme.COLOR_DANGER if fmod(Time.get_ticks_msec() / 1000.0, 0.3) < 0.15 else Color(1, 1, 1)
 		else:
 			_combo_timer_bar.modulate = Color(1, 1, 1)
 
@@ -89,9 +89,9 @@ func _setup_combo_ui() -> void:
 	_combo_label = Label.new()
 	_combo_label.name = "ComboLabel"
 	_combo_label.text = ""
-	_combo_label.add_theme_font_size_override("font_size", 32)
-	_combo_label.add_theme_color_override("font_color", Color(1, 0.85, 0))
-	_combo_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	_combo_label.add_theme_font_size_override("font_size", UITheme.FS_H1)
+	_combo_label.add_theme_color_override("font_color", UITheme.COLOR_GOLD)
+	_combo_label.add_theme_color_override("font_shadow_color", UITheme.COLOR_SHADOW)
 	_combo_label.add_theme_constant_override("shadow_offset_x", 2)
 	_combo_label.add_theme_constant_override("shadow_offset_y", 2)
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -106,20 +106,8 @@ func _setup_combo_ui() -> void:
 	_combo_timer_bar.max_value = 100
 	_combo_timer_bar.value = 100
 	_combo_timer_bar.show_percentage = false
-	var bar_style := StyleBoxFlat.new()
-	bar_style.bg_color = Color(0.2, 0.2, 0.2, 0.6)
-	bar_style.corner_radius_top_left = 4
-	bar_style.corner_radius_top_right = 4
-	bar_style.corner_radius_bottom_left = 4
-	bar_style.corner_radius_bottom_right = 4
-	_combo_timer_bar.add_theme_stylebox_override("background", bar_style)
-	var fill_style := StyleBoxFlat.new()
-	fill_style.bg_color = Color(1, 0.7, 0)
-	fill_style.corner_radius_top_left = 4
-	fill_style.corner_radius_top_right = 4
-	fill_style.corner_radius_bottom_left = 4
-	fill_style.corner_radius_bottom_right = 4
-	_combo_timer_bar.add_theme_stylebox_override("fill", fill_style)
+	_combo_timer_bar.add_theme_stylebox_override("background", UITheme.make_bar_style(UITheme.COLOR_SURFACE_2))
+	_combo_timer_bar.add_theme_stylebox_override("fill", UITheme.make_bar_style(UITheme.COLOR_WARNING))
 	_combo_container.add_child(_combo_timer_bar)
 
 	# Multiplier label
@@ -127,8 +115,8 @@ func _setup_combo_ui() -> void:
 	_multiplier_label.name = "MultiplierLabel"
 	_multiplier_label.text = ""
 	_multiplier_label.position = Vector2(0, 58)
-	_multiplier_label.add_theme_font_size_override("font_size", 18)
-	_multiplier_label.add_theme_color_override("font_color", Color(0.8, 1, 0.8))
+	_multiplier_label.add_theme_font_size_override("font_size", UITheme.FS_BODY_LG)
+	_multiplier_label.add_theme_color_override("font_color", UITheme.COLOR_SUCCESS)
 	_multiplier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_multiplier_label.size = Vector2(320, 24)
 	_combo_container.add_child(_multiplier_label)
@@ -145,8 +133,8 @@ func _setup_daily_ui() -> void:
 
 	_daily_label = Label.new()
 	_daily_label.name = "DailyLabel"
-	_daily_label.add_theme_font_size_override("font_size", 14)
-	_daily_label.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0))
+	_daily_label.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
+	_daily_label.add_theme_color_override("font_color", UITheme.COLOR_TEXT)
 	_daily_label.size = Vector2(300, 20)
 	daily_container.add_child(_daily_label)
 
@@ -156,20 +144,8 @@ func _setup_daily_ui() -> void:
 	_daily_progress_bar.size = Vector2(300, 10)
 	_daily_progress_bar.max_value = 100
 	_daily_progress_bar.show_percentage = false
-	var bg_style := StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.15, 0.15, 0.2, 0.7)
-	bg_style.corner_radius_top_left = 3
-	bg_style.corner_radius_top_right = 3
-	bg_style.corner_radius_bottom_left = 3
-	bg_style.corner_radius_bottom_right = 3
-	_daily_progress_bar.add_theme_stylebox_override("background", bg_style)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.3, 0.8, 1.0)
-	fill.corner_radius_top_left = 3
-	fill.corner_radius_top_right = 3
-	fill.corner_radius_bottom_left = 3
-	fill.corner_radius_bottom_right = 3
-	_daily_progress_bar.add_theme_stylebox_override("fill", fill)
+	_daily_progress_bar.add_theme_stylebox_override("background", UITheme.make_bar_style(UITheme.COLOR_SURFACE_2))
+	_daily_progress_bar.add_theme_stylebox_override("fill", UITheme.make_bar_style(UITheme.COLOR_INFO))
 	daily_container.add_child(_daily_progress_bar)
 
 
@@ -179,8 +155,8 @@ func _setup_streak_ui() -> void:
 		_streak_label = Label.new()
 		_streak_label.name = "StreakLabel"
 		_streak_label.position = Vector2(1400, 45)
-		_streak_label.add_theme_font_size_override("font_size", 12)
-		_streak_label.add_theme_color_override("font_color", Color(1, 0.7, 0.3))
+		_streak_label.add_theme_font_size_override("font_size", UITheme.FS_SMALL)
+		_streak_label.add_theme_color_override("font_color", UITheme.COLOR_WARNING)
 		_streak_label.size = Vector2(200, 20)
 		add_child(_streak_label)
 
@@ -221,13 +197,13 @@ func _on_combo_increased(count: int, multiplier: float) -> void:
 	tween.tween_property(_combo_label, "scale", Vector2(1.0, 1.0), 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 	# Color ramp with combo level
-	var color: Color = Color(1, 0.85, 0).lerp(Color(1, 0.2, 0), clampf(float(count) / 15.0, 0.0, 1.0))
+	var color: Color = UITheme.COLOR_GOLD.lerp(UITheme.COLOR_DANGER, clampf(float(count) / 15.0, 0.0, 1.0))
 	_combo_label.add_theme_color_override("font_color", color)
 
 
 func _on_combo_ended(_final_count: int, _total_bonus: int) -> void:
 	var tween := create_tween()
-	tween.tween_property(_combo_container, "modulate:a", 0.0, 0.5)
+	tween.tween_property(_combo_container, "modulate:a", 0.0, UITheme.DUR_SLOW)
 	tween.tween_callback(func(): _combo_container.visible = false)
 
 
@@ -281,7 +257,7 @@ func _update_lives(lives: int) -> void:
 	for i in range(mini(lives, 15)):  # Cap display at 15
 		var icon := ColorRect.new()
 		icon.custom_minimum_size = Vector2(20, 20)
-		icon.color = Color(0, 1, 1, 1)  # Cyan like Freddy
+		icon.color = UITheme.COLOR_ACCENT  # Cyan like Freddy
 		_lives_container.add_child(icon)
 
 		# Animate new life appearing
@@ -306,7 +282,7 @@ func _update_daily_progress() -> void:
 	if _daily_label:
 		if progress.get("completed", false):
 			_daily_label.text = "✓ Daily Complete!"
-			_daily_label.add_theme_color_override("font_color", Color(0.3, 1, 0.3))
+			_daily_label.add_theme_color_override("font_color", UITheme.COLOR_SUCCESS)
 		else:
 			_daily_label.text = "%s %s" % [challenge.get("icon", "🎯"), challenge.get("name", "Daily Challenge")]
 

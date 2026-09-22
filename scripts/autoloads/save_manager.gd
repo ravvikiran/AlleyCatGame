@@ -18,6 +18,7 @@ const DEFAULT_DATA: Dictionary = {
 		"screen_shake_enabled": true,
 		"show_combo_effects": true,
 		"show_particles": true,
+		"reduce_motion": false,
 	},
 	# Achievement system
 	"achievements_unlocked": {},

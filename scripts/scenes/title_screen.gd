@@ -61,8 +61,10 @@ func _ready() -> void:
 	# Connect buttons
 	if _leaderboard_button:
 		_leaderboard_button.pressed.connect(_on_leaderboard_pressed)
+		UITheme.attach_button_feedback(_leaderboard_button, false)  # handler already fires haptic
 	if _tutorial_button:
 		_tutorial_button.pressed.connect(_on_tutorial_pressed)
+		UITheme.attach_button_feedback(_tutorial_button, false)
 
 	# Animate UI entrance
 	_animate_entrance()
@@ -194,51 +196,40 @@ func _create_daily_challenge_panel() -> void:
 	if challenge.is_empty():
 		return
 
+	# Bottom-right cluster, aligned to a consistent 60px screen margin so it
+	# lines up with the bottom-left achievements label.
+	const MARGIN := 60
+	const PANEL_W := 350
 	_daily_panel = PanelContainer.new()
 	_daily_panel.name = "DailyPanel"
-	_daily_panel.position = Vector2(1300, 800)
-	_daily_panel.custom_minimum_size = Vector2(350, 90)
+	_daily_panel.position = Vector2(1920 - PANEL_W - MARGIN, 840)
+	_daily_panel.custom_minimum_size = Vector2(PANEL_W, 90)
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.08, 0.15, 0.85)
-	style.border_color = Color(0.3, 0.6, 1.0, 0.6)
-	style.border_width_bottom = 2
-	style.border_width_top = 2
-	style.border_width_left = 2
-	style.border_width_right = 2
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_left = 8
-	style.corner_radius_bottom_right = 8
-	style.content_margin_left = 15
-	style.content_margin_right = 15
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	_daily_panel.add_theme_stylebox_override("panel", style)
+	_daily_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.COLOR_SURFACE_1, UITheme.COLOR_INFO))
 
 	var vbox := VBoxContainer.new()
 
 	var header := Label.new()
 	header.text = "TODAY'S CHALLENGE"
-	header.add_theme_font_size_override("font_size", 14)
-	header.add_theme_color_override("font_color", Color(0.5, 0.8, 1.0))
+	header.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
+	header.add_theme_color_override("font_color", UITheme.COLOR_INFO)
 	vbox.add_child(header)
 
 	var progress: Dictionary = DailyChallenge.get_challenge_progress()
 	var challenge_text := Label.new()
 	if progress.get("completed", false):
 		challenge_text.text = "✓ %s %s - COMPLETE!" % [challenge.get("icon", ""), challenge.get("name", "")]
-		challenge_text.add_theme_color_override("font_color", Color(0.3, 1.0, 0.3))
+		challenge_text.add_theme_color_override("font_color", UITheme.COLOR_SUCCESS)
 	else:
 		challenge_text.text = "%s %s" % [challenge.get("icon", ""), challenge.get("name", "")]
-		challenge_text.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
-	challenge_text.add_theme_font_size_override("font_size", 18)
+		challenge_text.add_theme_color_override("font_color", UITheme.COLOR_TEXT)
+	challenge_text.add_theme_font_size_override("font_size", UITheme.FS_BODY_LG)
 	vbox.add_child(challenge_text)
 
 	var reward_label := Label.new()
 	reward_label.text = "+%d bonus pts" % challenge.get("reward", 100)
-	reward_label.add_theme_font_size_override("font_size", 12)
-	reward_label.add_theme_color_override("font_color", Color(1, 0.85, 0))
+	reward_label.add_theme_font_size_override("font_size", UITheme.FS_SMALL)
+	reward_label.add_theme_color_override("font_color", UITheme.COLOR_GOLD)
 	vbox.add_child(reward_label)
 
 	_daily_panel.add_child(vbox)
@@ -252,12 +243,16 @@ func _create_streak_display() -> void:
 	if streak < 2:
 		return
 
+	const MARGIN := 60
+	const BLOCK_W := 350
 	_streak_label = Label.new()
 	_streak_label.name = "StreakLabel"
-	_streak_label.position = Vector2(1300, 770)
+	# Sits ABOVE the daily panel (panel top is y=840), sharing its right margin.
+	_streak_label.position = Vector2(1920 - BLOCK_W - MARGIN, 800)
+	_streak_label.size = Vector2(BLOCK_W, 32)
 	_streak_label.text = "🔥 %d Day Streak! (x%.1f bonus)" % [streak, 1.0 + (streak - 1) * 0.1]
-	_streak_label.add_theme_font_size_override("font_size", 16)
-	_streak_label.add_theme_color_override("font_color", Color(1, 0.6, 0.2))
+	_streak_label.add_theme_font_size_override("font_size", UITheme.FS_BODY)
+	_streak_label.add_theme_color_override("font_color", UITheme.COLOR_WARNING)
 	add_child(_streak_label)
 
 
@@ -267,12 +262,13 @@ func _create_achievement_progress() -> void:
 
 	_achievements_label = Label.new()
 	_achievements_label.name = "AchievementsLabel"
-	_achievements_label.position = Vector2(60, 950)
+	# Bottom-left, sharing the 60px margin and vertical band of the daily cluster.
+	_achievements_label.position = Vector2(60, 895)
 	var total: int = AchievementManager.get_total_achievements()
 	var unlocked: int = AchievementManager.get_total_unlocked()
 	_achievements_label.text = "🏆 %d/%d Achievements" % [unlocked, total]
-	_achievements_label.add_theme_font_size_override("font_size", 14)
-	_achievements_label.add_theme_color_override("font_color", Color(0.7, 0.7, 0.8))
+	_achievements_label.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
+	_achievements_label.add_theme_color_override("font_color", UITheme.COLOR_TEXT_MUTED)
 	add_child(_achievements_label)
 
 

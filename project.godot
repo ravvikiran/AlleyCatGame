@@ -24,6 +24,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+UITheme="*res://scripts/autoloads/ui_theme.gd"
 SaveManager="*res://scripts/autoloads/save_manager.gd"
 AssetLoader="*res://scripts/autoloads/asset_loader.gd"
 VisualFactory="*res://scripts/autoloads/visual_factory.gd"

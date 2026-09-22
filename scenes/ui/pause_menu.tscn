@@ -67,3 +67,13 @@ text = "RESTART"
 layout_mode = 2
 custom_minimum_size = Vector2(200, 50)
 text = "QUIT"
+
+[node name="Spacer2" type="Control" parent="Panel/VBoxContainer"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 20)
+
+[node name="ReduceMotionToggle" type="CheckButton" parent="Panel/VBoxContainer"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 50)
+text = "Reduce Motion"
+tooltip_text = "Turns off screen shake and full-screen flashes."

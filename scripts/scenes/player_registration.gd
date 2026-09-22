@@ -14,8 +14,14 @@ signal registration_complete()
 func _ready() -> void:
 	if _play_button:
 		_play_button.pressed.connect(_on_play_pressed)
+		UITheme.attach_button_feedback(_play_button)
 	if _skip_button:
 		_skip_button.pressed.connect(_on_skip_pressed)
+		UITheme.attach_button_feedback(_skip_button)
+
+	# Land initial focus on the name field so keyboard users can type immediately.
+	if _name_input:
+		_name_input.grab_focus()
 	if _error_label:
 		_error_label.visible = false
 
@@ -40,13 +46,26 @@ func _on_play_pressed() -> void:
 		return
 
 	LeaderboardManager.register_player(player_name, email)
-	_go_next()
+	_confirm_and_continue("Welcome, %s!" % player_name)
 
 
 func _on_skip_pressed() -> void:
 	# Register as anonymous player
 	LeaderboardManager.register_player("Player_%d" % (randi() % 9999))
 	_go_next()
+
+
+func _confirm_and_continue(message: String) -> void:
+	## Brief success confirmation so registration doesn't just silently vanish
+	## into a scene transition.
+	if _error_label:
+		_error_label.text = "✓  " + message
+		_error_label.add_theme_color_override("font_color", UITheme.COLOR_SUCCESS)
+		_error_label.visible = true
+	if _play_button:
+		_play_button.disabled = true  # prevent double-submit
+	var delay: float = 0.0 if UITheme.reduce_motion() else 0.45
+	get_tree().create_timer(delay).timeout.connect(_go_next)
 
 
 func _go_next() -> void:
@@ -58,14 +77,20 @@ func _go_next() -> void:
 
 
 func _show_error(message: String) -> void:
-	if _error_label:
-		_error_label.text = message
-		_error_label.visible = true
-		# Auto-hide after 3 seconds
-		get_tree().create_timer(3.0).timeout.connect(func(): 
-			if _error_label:
-				_error_label.visible = false
-		)
+	if not _error_label:
+		return
+	_error_label.text = "⚠  " + message
+	_error_label.add_theme_color_override("font_color", UITheme.COLOR_DANGER)
+	_error_label.visible = true
+	if not UITheme.reduce_motion():
+		_error_label.modulate.a = 0.0
+		var tween := create_tween()
+		tween.tween_property(_error_label, "modulate:a", 1.0, UITheme.DUR_FAST)
+	# Auto-hide after 3 seconds
+	get_tree().create_timer(3.0).timeout.connect(func():
+		if _error_label:
+			_error_label.visible = false
+	)
 
 
 func _is_valid_email(email: String) -> bool:
