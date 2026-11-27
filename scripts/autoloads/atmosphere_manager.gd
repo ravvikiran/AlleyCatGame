@@ -140,6 +140,7 @@ func clear_override() -> void:
 # --- Internal ---
 
 func _apply_palette(tier: int, instant: bool) -> void:
+	instant = instant or UITheme.reduce_motion()  # no slow colour sweep under reduce-motion
 	var palette: Dictionary = TIER_PALETTES.get(tier, TIER_PALETTES[0])
 	var duration: float = 0.0 if instant else 2.0
 
@@ -184,6 +185,8 @@ func _create_ambient_particles() -> void:
 
 
 func _update_ambient_particles(delta: float) -> void:
+	if UITheme.reduce_motion():
+		return  # the drifting motes hold still
 	for p in _ambient_particles:
 		p["phase"] += delta * p["frequency"]
 		p["pos"] += p["vel"] * delta

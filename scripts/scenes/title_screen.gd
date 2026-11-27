@@ -12,6 +12,9 @@ extends Control
 
 var _blink_timer: float = 0.0
 var _is_first_launch: bool = false
+var _start_requested: bool = false  # one start per visit; also covers touch+emulated-mouse doubles
+var _calm: bool = false  # reduce-motion: no ambient or entrance motion
+var _entrance_done: bool = false  # the idle logo bob waits for the slide-in to finish
 
 # Particle background system
 var _particles: Array = []
@@ -28,6 +31,7 @@ var _achievements_label: Label
 
 
 func _ready() -> void:
+	_calm = UITheme.reduce_motion()
 	AudioManager.play_music("title")
 
 	# Check if this is first launch
@@ -77,6 +81,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# Reduce-motion: a still title. (The setting can't change while this screen is
+	# up, so it is read once in _ready instead of every frame.)
+	if _calm:
+		return
 	# Blink "tap to start"
 	_blink_timer += delta
 	if _start_label:
@@ -84,7 +92,7 @@ func _process(delta: float) -> void:
 		_start_label.modulate.a = 0.4 + pulse * 0.6
 
 	# Animate title with subtle float
-	if _title_label:
+	if _title_label and _entrance_done:
 		_title_label.position.y = _title_label.get_meta("base_y", _title_label.position.y) + sin(_blink_timer * 1.2) * 4.0
 
 	# Update background particles
@@ -96,14 +104,30 @@ func _input(event: InputEvent) -> void:
 	if _is_first_launch and not LeaderboardManager.is_player_registered():
 		return
 
+	# Touch and mouse share one path. Android also emulates a mouse click from each
+	# touch, so both branches must apply the same "tapped a button?" check, and the
+	# start must only fire once per press.
+	var pressed_at := Vector2.ZERO
 	if event is InputEventScreenTouch and event.pressed:
-		if _leaderboard_button and _leaderboard_button.get_global_rect().has_point(event.position):
-			return
-		if _tutorial_button and _tutorial_button.get_global_rect().has_point(event.position):
-			return
-		_try_start_game()
+		pressed_at = event.position
 	elif event is InputEventMouseButton and event.pressed:
-		_try_start_game()
+		pressed_at = event.position
+	else:
+		return
+
+	if _is_over_button(pressed_at):
+		return
+	if _start_requested:
+		return
+	_start_requested = true
+	_try_start_game()
+
+
+func _is_over_button(point: Vector2) -> bool:
+	for button: Button in [_leaderboard_button, _tutorial_button]:
+		if button and button.get_global_rect().has_point(point):
+			return true
+	return false
 
 
 func _try_start_game() -> void:
@@ -197,13 +221,14 @@ func _create_daily_challenge_panel() -> void:
 		return
 
 	# Bottom-right cluster, aligned to a consistent 60px screen margin so it
-	# lines up with the bottom-left achievements label.
+	# lines up with the bottom-left achievements label. Sits below the button row
+	# (which ends at y=768) and above the credits line (y=1028).
 	const MARGIN := 60
-	const PANEL_W := 350
+	const PANEL_W := 640
 	_daily_panel = PanelContainer.new()
 	_daily_panel.name = "DailyPanel"
-	_daily_panel.position = Vector2(1920 - PANEL_W - MARGIN, 840)
-	_daily_panel.custom_minimum_size = Vector2(PANEL_W, 90)
+	_daily_panel.position = Vector2(1920 - PANEL_W - MARGIN, 816)
+	_daily_panel.custom_minimum_size = Vector2(PANEL_W, 0)
 
 	_daily_panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.COLOR_SURFACE_1, UITheme.COLOR_INFO))
 
@@ -224,6 +249,10 @@ func _create_daily_challenge_panel() -> void:
 		challenge_text.text = "%s %s" % [challenge.get("icon", ""), challenge.get("name", "")]
 		challenge_text.add_theme_color_override("font_color", UITheme.COLOR_TEXT)
 	challenge_text.add_theme_font_size_override("font_size", UITheme.FS_BODY_LG)
+	challenge_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # never widen the panel off-screen
+	# A wrapped label with no minimum width measures itself one character wide at
+	# first, which makes the panel far too tall. Give it the real inner width.
+	challenge_text.custom_minimum_size.x = PANEL_W - 2 * (UITheme.SPACE_M + UITheme.BORDER_W)
 	vbox.add_child(challenge_text)
 
 	var reward_label := Label.new()
@@ -234,6 +263,7 @@ func _create_daily_challenge_panel() -> void:
 
 	_daily_panel.add_child(vbox)
 	add_child(_daily_panel)
+	_daily_panel.reset_size.call_deferred()  # shrink to content after first layout
 
 
 func _create_streak_display() -> void:
@@ -244,14 +274,14 @@ func _create_streak_display() -> void:
 		return
 
 	const MARGIN := 60
-	const BLOCK_W := 350
+	const BLOCK_W := 640
 	_streak_label = Label.new()
 	_streak_label.name = "StreakLabel"
-	# Sits ABOVE the daily panel (panel top is y=840), sharing its right margin.
-	_streak_label.position = Vector2(1920 - BLOCK_W - MARGIN, 800)
-	_streak_label.size = Vector2(BLOCK_W, 32)
+	# Sits ABOVE the daily panel (panel top is y=832), sharing its left edge.
+	_streak_label.position = Vector2(1920 - BLOCK_W - MARGIN, 772)
+	_streak_label.size = Vector2(BLOCK_W, 40)
 	_streak_label.text = "🔥 %d Day Streak! (x%.1f bonus)" % [streak, 1.0 + (streak - 1) * 0.1]
-	_streak_label.add_theme_font_size_override("font_size", UITheme.FS_BODY)
+	_streak_label.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
 	_streak_label.add_theme_color_override("font_color", UITheme.COLOR_WARNING)
 	add_child(_streak_label)
 
@@ -263,7 +293,7 @@ func _create_achievement_progress() -> void:
 	_achievements_label = Label.new()
 	_achievements_label.name = "AchievementsLabel"
 	# Bottom-left, sharing the 60px margin and vertical band of the daily cluster.
-	_achievements_label.position = Vector2(60, 895)
+	_achievements_label.position = Vector2(60, 940)
 	var total: int = AchievementManager.get_total_achievements()
 	var unlocked: int = AchievementManager.get_total_unlocked()
 	_achievements_label.text = "🏆 %d/%d Achievements" % [unlocked, total]
@@ -279,45 +309,28 @@ func _animate_entrance() -> void:
 		return
 	_ui_animated_in = true
 
-	# Store base positions
+	# The idle bob (in _process) is relative to this position.
 	if _title_label:
 		_title_label.set_meta("base_y", _title_label.position.y)
 
-	# Title slides down from above
+	if _calm:
+		return  # reduce-motion: everything already sits in its final place
+
+	# Short, staggered reveal. Every step is 150-300 ms and the whole sequence is
+	# about 0.55 s (it used to take about 1.1 s before the screen felt ready).
 	if _title_label:
-		var target_y: float = _title_label.position.y
-		_title_label.position.y = target_y - 100
-		_title_label.modulate.a = 0
-		var tween := create_tween()
-		tween.set_parallel(true)
-		tween.tween_property(_title_label, "position:y", target_y, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-		tween.tween_property(_title_label, "modulate:a", 1.0, 0.5)
-
-	# High score fades in
+		UITheme.slide_in(_title_label, Vector2(0, -60), UITheme.DUR_SLOW)
+		UITheme.fade_in(_title_label, UITheme.DUR_BASE)
 	if _high_score_label:
-		_high_score_label.modulate.a = 0
-		var tween := create_tween()
-		tween.tween_property(_high_score_label, "modulate:a", 1.0, 0.5).set_delay(0.3)
-
-	# Start label fades in
-	if _start_label:
-		_start_label.modulate.a = 0
-		var tween := create_tween()
-		tween.tween_property(_start_label, "modulate:a", 1.0, 0.5).set_delay(0.6)
-
-	# Daily panel slides in from right
+		UITheme.fade_in(_high_score_label, UITheme.DUR_BASE, 0.1)
+	# "TAP TO START" is not faded here: it pulses on its own in _process.
 	if _daily_panel:
-		var target_x: float = _daily_panel.position.x
-		_daily_panel.position.x = 1920
-		var tween := create_tween()
-		tween.tween_property(_daily_panel, "position:x", target_x, 0.6).set_delay(0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-
-	# Buttons fade in
+		UITheme.slide_in(_daily_panel, Vector2(80, 0), UITheme.DUR_SLOW, 0.15)
+		UITheme.fade_in(_daily_panel, UITheme.DUR_BASE, 0.15)
 	if _leaderboard_button:
-		_leaderboard_button.modulate.a = 0
-		var tween := create_tween()
-		tween.tween_property(_leaderboard_button, "modulate:a", 1.0, 0.4).set_delay(0.5)
+		UITheme.fade_in(_leaderboard_button, UITheme.DUR_BASE, 0.2)
 	if _tutorial_button:
-		_tutorial_button.modulate.a = 0
-		var tween := create_tween()
-		tween.tween_property(_tutorial_button, "modulate:a", 1.0, 0.4).set_delay(0.6)
+		UITheme.fade_in(_tutorial_button, UITheme.DUR_BASE, 0.25)
+
+	# Start the idle bob only after the slide-in is done, or the two fight over y.
+	get_tree().create_timer(UITheme.DUR_SLOW + 0.1).timeout.connect(func() -> void: _entrance_done = true)

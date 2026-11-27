@@ -13,8 +13,16 @@ func _ready() -> void:
 
 # --- Public API ---
 
+func _particles_allowed() -> bool:
+	## Decorative particle bursts honour the saved "show_particles" setting and are
+	## dropped entirely under reduce-motion. (Gameplay feedback elsewhere stays.)
+	return bool(SaveManager.get_setting("show_particles")) and not UITheme.reduce_motion()
+
+
 func spawn_dust_cloud(global_pos: Vector2, color: Color = Color(0.7, 0.65, 0.5, 0.8)) -> void:
 	## Puff of dust when landing, wall-sliding, or fast stopping.
+	if not _particles_allowed():
+		return
 	var effect := _create_burst_effect(global_pos, 6, color, 8.0, 0.4)
 	effect.set_meta("spread", Vector2(30, 15))
 	effect.set_meta("gravity", Vector2(0, -20))
@@ -23,6 +31,8 @@ func spawn_dust_cloud(global_pos: Vector2, color: Color = Color(0.7, 0.65, 0.5, 
 
 func spawn_catch_sparkle(global_pos: Vector2) -> void:
 	## Sparkling stars/circles when catching a mouse or collectible.
+	if not _particles_allowed():
+		return
 	var colors: Array[Color] = [
 		Color(1.0, 0.9, 0.2),  # Gold
 		Color(1.0, 1.0, 0.6),  # Light gold
@@ -34,6 +44,8 @@ func spawn_catch_sparkle(global_pos: Vector2) -> void:
 
 func spawn_death_particles(global_pos: Vector2) -> void:
 	## Dramatic burst of particles on death.
+	if not _particles_allowed():
+		return
 	var effect := _create_burst_effect(global_pos, 16, Color(1, 0.2, 0.2, 0.9), 12.0, 0.8)
 	effect.set_meta("spread", Vector2(80, 80))
 	effect.set_meta("gravity", Vector2(0, 200))
@@ -45,19 +57,27 @@ func spawn_score_pop(global_pos: Vector2, text: String, color: Color = Color(1, 
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 28)
+	label.add_theme_font_size_override("font_size", UITheme.FS_BODY_LG)  # readable on a phone
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	label.add_theme_constant_override("shadow_offset_x", 2)
 	label.add_theme_constant_override("shadow_offset_y", 2)
-	label.position = global_pos - Vector2(50, 0)
+	label.position = global_pos - Vector2(70, 0)
 	label.z_index = 100
 
 	# Scale pop animation
 	label.scale = Vector2(0.5, 0.5)
-	label.pivot_offset = Vector2(50, 12)
+	label.pivot_offset = Vector2(70, 20)
 
 	_get_target_parent().add_child(label)
+
+	if UITheme.reduce_motion():
+		# Still tells the player the points landed, but without travel or scaling.
+		label.scale = Vector2.ONE
+		var calm := create_tween()
+		calm.tween_property(label, "modulate:a", 0.0, UITheme.DUR_SLOW).set_delay(0.6)
+		calm.tween_callback(label.queue_free)
+		return
 
 	var tween := create_tween()
 	tween.set_parallel(true)
@@ -70,6 +90,8 @@ func spawn_score_pop(global_pos: Vector2, text: String, color: Color = Color(1, 
 
 func spawn_combo_text(global_pos: Vector2, combo: int) -> void:
 	## Big combo counter display.
+	if not bool(SaveManager.get_setting("show_combo_effects")):
+		return
 	var color := Color(1, 0.85, 0).lerp(Color(1, 0.3, 0), clampf(float(combo) / 10.0, 0.0, 1.0))
 	var text := "%dx COMBO!" % combo
 	if combo >= 10:
@@ -80,21 +102,27 @@ func spawn_combo_text(global_pos: Vector2, combo: int) -> void:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 36 + mini(combo * 2, 20))
+	label.add_theme_font_size_override("font_size", UITheme.FS_H2 + mini(combo * 2, 20))
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	label.add_theme_constant_override("shadow_offset_x", 3)
 	label.add_theme_constant_override("shadow_offset_y", 3)
-	label.position = global_pos - Vector2(80, 40)
+	label.position = global_pos - Vector2(120, 60)
 	label.z_index = 101
 
 	_get_target_parent().add_child(label)
+
+	if UITheme.reduce_motion():
+		var calm := create_tween()
+		calm.tween_property(label, "modulate:a", 0.0, UITheme.DUR_SLOW).set_delay(0.7)
+		calm.tween_callback(label.queue_free)
+		return
 
 	var tween := create_tween()
 	tween.set_parallel(true)
 	# Pop in and float up
 	label.scale = Vector2(0.3, 0.3)
-	label.pivot_offset = Vector2(80, 20)
+	label.pivot_offset = Vector2(120, 30)
 	tween.tween_property(label, "scale", Vector2(1.3, 1.3), 0.1).set_ease(Tween.EASE_OUT)
 	tween.chain().tween_property(label, "scale", Vector2(1.0, 1.0), 0.15).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(label, "position:y", global_pos.y - 80, 1.0).set_ease(Tween.EASE_OUT)
@@ -112,16 +140,19 @@ func spawn_achievement_banner(text: String) -> void:
 	get_tree().root.add_child(canvas)
 
 	# Animate in
-	banner.position.y = -80
+	var hidden_y: float = -200.0  # taller banner now; start fully off-screen
+	banner.position.y = hidden_y
 	var tween := create_tween()
-	tween.tween_property(banner, "position:y", 20.0, 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tween.tween_property(banner, "position:y", float(UITheme.SPACE_L), UITheme.DUR_SLOW).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	tween.tween_interval(2.5)
-	tween.tween_property(banner, "position:y", -80.0, 0.3).set_ease(Tween.EASE_IN)
+	tween.tween_property(banner, "position:y", hidden_y, UITheme.DUR_SLOW).set_ease(Tween.EASE_IN)
 	tween.tween_callback(canvas.queue_free)
 
 
 func spawn_trail_dot(global_pos: Vector2, color: Color = Color(0.5, 0.8, 1, 0.4)) -> void:
 	## Single trail dot for movement trails. Fades quickly.
+	if not _particles_allowed():
+		return
 	var dot := _TrailDot.new()
 	dot.color = color
 	dot.position = global_pos
@@ -130,6 +161,8 @@ func spawn_trail_dot(global_pos: Vector2, color: Color = Color(0.5, 0.8, 1, 0.4)
 
 func spawn_level_up_burst(global_pos: Vector2) -> void:
 	## Celebratory ring expansion + sparkles for level/tier advancement.
+	if not _particles_allowed():
+		return
 	var ring := _RingExpansion.new()
 	ring.position = global_pos
 	ring.set_meta("color", Color(1, 0.85, 0))
@@ -165,37 +198,36 @@ func _create_sparkle_effect(pos: Vector2, count: int, colors: Array[Color], size
 
 func _create_achievement_banner(text: String) -> Control:
 	var panel := PanelContainer.new()
-	panel.position = Vector2(300, 0)
-	panel.custom_minimum_size = Vector2(600, 60)
+	const BANNER_W := 1100
+	panel.position = Vector2((1920 - BANNER_W) / 2, 0)
+	panel.custom_minimum_size = Vector2(BANNER_W, 0)
 
-	# Style
-	var style := StyleBoxFlat.new()
+	# Style: tokens, so it matches every other panel.
+	var style := UITheme.make_panel(UITheme.COLOR_SURFACE_1, UITheme.COLOR_GOLD)
 	style.bg_color = Color(0.1, 0.1, 0.15, 0.95)
-	style.border_color = Color(1, 0.85, 0)
-	style.border_width_bottom = 3
-	style.border_width_top = 3
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_left = 8
-	style.corner_radius_bottom_right = 8
-	style.content_margin_left = 20
-	style.content_margin_right = 20
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
+	style.border_color = UITheme.COLOR_GOLD
+	style.content_margin_left = UITheme.SPACE_L
+	style.content_margin_right = UITheme.SPACE_L
+	style.content_margin_top = UITheme.SPACE_S
+	style.content_margin_bottom = UITheme.SPACE_S
 	panel.add_theme_stylebox_override("panel", style)
 
 	var hbox := HBoxContainer.new()
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox.add_theme_constant_override("separation", UITheme.SPACE_S)
 
 	var icon_label := Label.new()
-	icon_label.text = "🏆 "
-	icon_label.add_theme_font_size_override("font_size", 24)
+	icon_label.text = "🏆"
+	icon_label.add_theme_font_size_override("font_size", UITheme.FS_H3)
 	hbox.add_child(icon_label)
 
 	var text_label := Label.new()
 	text_label.text = "ACHIEVEMENT UNLOCKED: %s" % text
-	text_label.add_theme_font_size_override("font_size", 20)
-	text_label.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
+	text_label.add_theme_font_size_override("font_size", UITheme.FS_BODY)
+	text_label.add_theme_color_override("font_color", UITheme.COLOR_GOLD)
+	# Wrap long achievement names instead of widening the banner off-screen.
+	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_label.custom_minimum_size.x = BANNER_W - 160
 	hbox.add_child(text_label)
 
 	panel.add_child(hbox)

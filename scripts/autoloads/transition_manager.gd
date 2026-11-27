@@ -54,15 +54,29 @@ func transition_to_scene(scene_path: String, type: TransitionType = TransitionTy
 	if _is_transitioning:
 		return
 	_is_transitioning = true
+	# Reduce-motion: no sliding wipes, no iris, no full-screen white. A plain fade.
+	if UITheme.reduce_motion():
+		type = TransitionType.FADE_BLACK
 	_current_type = type
 	transition_started.emit(_get_type_name(type))
+
+	# Start loading the destination on a worker thread NOW, while the fade covers
+	# the screen, so the swap below doesn't stall the main thread on a cold load.
+	var preloading: bool = ResourceLoader.load_threaded_request(scene_path) == OK
 
 	# Transition out (cover screen)
 	await _transition_out(type, duration)
 	transition_midpoint.emit()
 
-	# Change scene
-	var err: Error = get_tree().change_scene_to_file(scene_path)
+	# Change scene (uses the preloaded copy when available; falls back to a normal load)
+	var packed: PackedScene = null
+	if preloading:
+		packed = ResourceLoader.load_threaded_get(scene_path) as PackedScene
+	var err: Error
+	if packed != null:
+		err = get_tree().change_scene_to_packed(packed)
+	else:
+		err = get_tree().change_scene_to_file(scene_path)
 	if err != OK:
 		push_error("TransitionManager: Failed to change scene to '%s'" % scene_path)
 

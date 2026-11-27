@@ -15,6 +15,14 @@ var _daily_progress_bar: ProgressBar
 var _daily_label: Label
 var _multiplier_label: Label
 
+# Layout (design px, 1920x1080 landscape). Left: score + daily progress.
+# Center: combo. Right: lives + difficulty. Nothing shares a row with another cluster.
+const MARGIN := 32
+const LEFT_W := 560
+const RIGHT_W := 720
+const LIFE_ICON := 40
+const COMBO_W := 400
+
 var _air_meter_visible: bool = false
 var _score_tween: Tween
 var _displayed_score: int = 0
@@ -28,6 +36,9 @@ func _ready() -> void:
 	_lives_container = get_node_or_null("LivesContainer") as HBoxContainer
 	_air_meter = get_node_or_null("AirMeter") as ProgressBar
 	_difficulty_label = get_node_or_null("DifficultyLabel") as Label
+
+	# One consistent, phone-sized layout for every room's HUD.
+	_layout_scene_nodes()
 
 	# Create combo UI elements
 	_setup_combo_ui()
@@ -68,9 +79,51 @@ func _process(_delta: float) -> void:
 		_combo_timer_bar.value = ComboManager.get_time_fraction() * 100.0
 		# Flash warning when about to expire
 		if ComboManager.is_warning():
-			_combo_timer_bar.modulate = UITheme.COLOR_DANGER if fmod(Time.get_ticks_msec() / 1000.0, 0.3) < 0.15 else Color(1, 1, 1)
+			# Blinking warns "about to expire"; under reduce-motion show it solid instead.
+			var blink_on: bool = fmod(Time.get_ticks_msec() / 1000.0, 0.3) < 0.15
+			_combo_timer_bar.modulate = UITheme.COLOR_DANGER if (blink_on or UITheme.reduce_motion()) else Color(1, 1, 1)
 		else:
 			_combo_timer_bar.modulate = Color(1, 1, 1)
+
+
+# --- Layout ---
+
+func _hud_label_settings(font_size: int, color: Color) -> LabelSettings:
+	var ls := LabelSettings.new()
+	ls.font_size = font_size
+	ls.font_color = color
+	ls.shadow_size = 4
+	ls.shadow_color = UITheme.COLOR_SHADOW
+	return ls
+
+
+func _layout_scene_nodes() -> void:
+	## The scenes place these nodes at old, tiny sizes. Re-place them here so all
+	## seven rooms share one layout.
+	if _score_label:
+		_score_label.position = Vector2(MARGIN, 12)
+		_score_label.size = Vector2(LEFT_W, 64)
+		_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_score_label.label_settings = _hud_label_settings(UITheme.FS_H3, UITheme.COLOR_TEXT_STRONG)
+	if _high_score_label:
+		_high_score_label.position = Vector2(MARGIN, 76)
+		_high_score_label.size = Vector2(LEFT_W, 44)
+		_high_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_high_score_label.label_settings = _hud_label_settings(UITheme.FS_LABEL, UITheme.COLOR_TEXT_MUTED)
+	if _lives_container:
+		_lives_container.position = Vector2(1920 - MARGIN - RIGHT_W, 20)
+		_lives_container.size = Vector2(RIGHT_W, LIFE_ICON)
+		_lives_container.alignment = BoxContainer.ALIGNMENT_END
+		_lives_container.add_theme_constant_override("separation", UITheme.SPACE_S)
+	if _difficulty_label:
+		_difficulty_label.position = Vector2(1920 - MARGIN - RIGHT_W, 68)
+		_difficulty_label.size = Vector2(RIGHT_W, 46)
+		_difficulty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_difficulty_label.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
+		_difficulty_label.add_theme_color_override("font_color", UITheme.COLOR_TEXT_MUTED)
+	if _air_meter:
+		_air_meter.position = Vector2((1920 - 500) / 2, 170)
+		_air_meter.size = Vector2(500, 28)
 
 
 # --- Combo UI Setup ---
@@ -80,8 +133,8 @@ func _setup_combo_ui() -> void:
 	if not _combo_container:
 		_combo_container = Control.new()
 		_combo_container.name = "ComboContainer"
-		_combo_container.position = Vector2(800, 20)
-		_combo_container.size = Vector2(320, 80)
+		_combo_container.position = Vector2((1920 - COMBO_W) / 2, 8)
+		_combo_container.size = Vector2(COMBO_W, 150)
 		_combo_container.visible = false
 		add_child(_combo_container)
 
@@ -89,20 +142,20 @@ func _setup_combo_ui() -> void:
 	_combo_label = Label.new()
 	_combo_label.name = "ComboLabel"
 	_combo_label.text = ""
-	_combo_label.add_theme_font_size_override("font_size", UITheme.FS_H1)
+	_combo_label.add_theme_font_size_override("font_size", UITheme.FS_H2)
 	_combo_label.add_theme_color_override("font_color", UITheme.COLOR_GOLD)
 	_combo_label.add_theme_color_override("font_shadow_color", UITheme.COLOR_SHADOW)
 	_combo_label.add_theme_constant_override("shadow_offset_x", 2)
 	_combo_label.add_theme_constant_override("shadow_offset_y", 2)
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_combo_label.size = Vector2(320, 40)
+	_combo_label.size = Vector2(COMBO_W, 76)
 	_combo_container.add_child(_combo_label)
 
 	# Timer bar under combo
 	_combo_timer_bar = ProgressBar.new()
 	_combo_timer_bar.name = "ComboTimerBar"
-	_combo_timer_bar.position = Vector2(20, 45)
-	_combo_timer_bar.size = Vector2(280, 12)
+	_combo_timer_bar.position = Vector2(40, 78)
+	_combo_timer_bar.size = Vector2(COMBO_W - 80, 14)
 	_combo_timer_bar.max_value = 100
 	_combo_timer_bar.value = 100
 	_combo_timer_bar.show_percentage = false
@@ -114,11 +167,12 @@ func _setup_combo_ui() -> void:
 	_multiplier_label = Label.new()
 	_multiplier_label.name = "MultiplierLabel"
 	_multiplier_label.text = ""
-	_multiplier_label.position = Vector2(0, 58)
-	_multiplier_label.add_theme_font_size_override("font_size", UITheme.FS_BODY_LG)
+	_multiplier_label.position = Vector2(0, 96)
+	_multiplier_label.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
 	_multiplier_label.add_theme_color_override("font_color", UITheme.COLOR_SUCCESS)
+	_multiplier_label.add_theme_color_override("font_shadow_color", UITheme.COLOR_SHADOW)
 	_multiplier_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_multiplier_label.size = Vector2(320, 24)
+	_multiplier_label.size = Vector2(COMBO_W, 46)
 	_combo_container.add_child(_multiplier_label)
 
 
@@ -127,21 +181,23 @@ func _setup_daily_ui() -> void:
 	if not daily_container:
 		daily_container = Control.new()
 		daily_container.name = "DailyContainer"
-		daily_container.position = Vector2(1400, 10)
-		daily_container.size = Vector2(300, 50)
+		daily_container.position = Vector2(MARGIN, 124)
+		daily_container.size = Vector2(LEFT_W, 70)
 		add_child(daily_container)
 
 	_daily_label = Label.new()
 	_daily_label.name = "DailyLabel"
 	_daily_label.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
 	_daily_label.add_theme_color_override("font_color", UITheme.COLOR_TEXT)
-	_daily_label.size = Vector2(300, 20)
+	_daily_label.add_theme_color_override("font_shadow_color", UITheme.COLOR_SHADOW)
+	_daily_label.size = Vector2(LEFT_W, 46)
+	_daily_label.clip_text = true  # a long challenge name never reaches the center cluster
 	daily_container.add_child(_daily_label)
 
 	_daily_progress_bar = ProgressBar.new()
 	_daily_progress_bar.name = "DailyProgressBar"
-	_daily_progress_bar.position = Vector2(0, 22)
-	_daily_progress_bar.size = Vector2(300, 10)
+	_daily_progress_bar.position = Vector2(0, 52)
+	_daily_progress_bar.size = Vector2(LEFT_W, 14)
 	_daily_progress_bar.max_value = 100
 	_daily_progress_bar.show_percentage = false
 	_daily_progress_bar.add_theme_stylebox_override("background", UITheme.make_bar_style(UITheme.COLOR_SURFACE_2))
@@ -154,10 +210,11 @@ func _setup_streak_ui() -> void:
 	if not _streak_label:
 		_streak_label = Label.new()
 		_streak_label.name = "StreakLabel"
-		_streak_label.position = Vector2(1400, 45)
+		_streak_label.position = Vector2(MARGIN, 196)
 		_streak_label.add_theme_font_size_override("font_size", UITheme.FS_SMALL)
 		_streak_label.add_theme_color_override("font_color", UITheme.COLOR_WARNING)
-		_streak_label.size = Vector2(200, 20)
+		_streak_label.add_theme_color_override("font_shadow_color", UITheme.COLOR_SHADOW)
+		_streak_label.size = Vector2(LEFT_W, 40)
 		add_child(_streak_label)
 
 
@@ -181,20 +238,15 @@ func _on_difficulty_changed(_new_tier) -> void:
 
 func _on_combo_started(_count: int) -> void:
 	_combo_container.visible = true
-	_combo_container.modulate.a = 0.0
-	var tween := create_tween()
-	tween.tween_property(_combo_container, "modulate:a", 1.0, 0.2)
+	UITheme.fade_in(_combo_container, UITheme.DUR_BASE)
 
 
 func _on_combo_increased(count: int, multiplier: float) -> void:
 	_combo_label.text = "%d COMBO" % count
 	_multiplier_label.text = "x%.1f score" % multiplier
 
-	# Pop animation on the combo label
-	var tween := create_tween()
-	_combo_label.scale = Vector2(1.3, 1.3)
-	_combo_label.pivot_offset = _combo_label.size / 2
-	tween.tween_property(_combo_label, "scale", Vector2(1.0, 1.0), 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	# Pop on the combo label confirms the count went up
+	UITheme.pop(_combo_label, 1.3, UITheme.DUR_FAST)
 
 	# Color ramp with combo level
 	var color: Color = UITheme.COLOR_GOLD.lerp(UITheme.COLOR_DANGER, clampf(float(count) / 15.0, 0.0, 1.0))
@@ -202,15 +254,17 @@ func _on_combo_increased(count: int, multiplier: float) -> void:
 
 
 func _on_combo_ended(_final_count: int, _total_bonus: int) -> void:
-	var tween := create_tween()
-	tween.tween_property(_combo_container, "modulate:a", 0.0, UITheme.DUR_SLOW)
-	tween.tween_callback(func(): _combo_container.visible = false)
+	var tween := UITheme.fade_out(_combo_container, UITheme.DUR_SLOW)
+	if tween:
+		tween.tween_callback(func(): _combo_container.visible = false)
+	else:
+		_combo_container.visible = false  # reduce-motion: no fade, just hide
 
 
 func _on_combo_milestone(_count: int, _name: String) -> void:
-	# Extra flash on milestones
+	# Bigger pop on milestones. (It used to set scale 1.6 and never reset it.)
 	if _combo_label:
-		_combo_label.scale = Vector2(1.6, 1.6)
+		UITheme.pop(_combo_label, 1.6, UITheme.DUR_SLOW)
 
 
 # --- Update Methods ---
@@ -219,15 +273,15 @@ func _animate_score(new_score: int) -> void:
 	_target_score = new_score
 	if _score_tween:
 		_score_tween.kill()
+	if UITheme.reduce_motion():
+		_update_score_display(new_score)  # no count-up: show the value
+		return
 	_score_tween = create_tween()
-	_score_tween.tween_method(_update_score_display, _displayed_score, new_score, 0.4).set_ease(Tween.EASE_OUT)
+	_score_tween.tween_method(_update_score_display, _displayed_score, new_score, UITheme.DUR_SLOW).set_ease(Tween.EASE_OUT)
 
-	# Punch scale on score label
+	# Punch scale on the score label confirms the change
 	if _score_label:
-		_score_label.scale = Vector2(1.15, 1.15)
-		_score_label.pivot_offset = Vector2(_score_label.size.x / 2, _score_label.size.y / 2)
-		var scale_tween := create_tween()
-		scale_tween.tween_property(_score_label, "scale", Vector2(1.0, 1.0), 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		UITheme.pop(_score_label, 1.15, UITheme.DUR_BASE)
 
 
 func _update_score_display(value: int) -> void:
@@ -256,14 +310,14 @@ func _update_lives(lives: int) -> void:
 	# Add life icons as colored cat paw shapes
 	for i in range(mini(lives, 15)):  # Cap display at 15
 		var icon := ColorRect.new()
-		icon.custom_minimum_size = Vector2(20, 20)
+		icon.custom_minimum_size = Vector2(LIFE_ICON, LIFE_ICON)
 		icon.color = UITheme.COLOR_ACCENT  # Cyan like Freddy
 		_lives_container.add_child(icon)
 
 		# Animate new life appearing
-		if i == lives - 1 and lives < GameManager.DEFAULT_LIVES:
+		if i == lives - 1 and lives < GameManager.DEFAULT_LIVES and not UITheme.reduce_motion():
 			icon.scale = Vector2(0, 0)
-			icon.pivot_offset = Vector2(10, 10)
+			icon.pivot_offset = Vector2(LIFE_ICON, LIFE_ICON) / 2.0
 			var tween := create_tween()
 			tween.tween_property(icon, "scale", Vector2(1, 1), 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 

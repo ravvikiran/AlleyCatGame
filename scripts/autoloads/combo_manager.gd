@@ -79,8 +79,9 @@ func register_catch(position: Vector2 = Vector2.ZERO) -> Dictionary:
 
 	# Visual feedback
 	if current_combo >= 2 and position != Vector2.ZERO:
-		ParticleEffects.spawn_combo_text(position + Vector2(0, -50), current_combo)
-		ScreenEffects.combo_pulse(current_combo)
+		ParticleEffects.spawn_combo_text(position + Vector2(0, -50), current_combo)  # honours show_combo_effects itself
+		if bool(SaveManager.get_setting("show_combo_effects")):
+			ScreenEffects.combo_pulse(current_combo)
 
 	# Calculate bonus
 	var bonus: int = int((current_multiplier - 1.0) * 50)  # Extra points per combo level

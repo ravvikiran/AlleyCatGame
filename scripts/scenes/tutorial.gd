@@ -4,6 +4,9 @@ extends Node2D
 
 signal tutorial_completed()
 
+# Shared with the on-screen controls so highlights land exactly on them.
+const TouchCtl = preload("res://scripts/ui/touch_controller.gd")
+
 enum TutorialStep {
 	WELCOME,
 	MOVE_LEFT_RIGHT,
@@ -145,8 +148,15 @@ func _ready() -> void:
 		_touch_controller.jump_pressed.connect(_on_jump_pressed)
 		_touch_controller.action_pressed.connect(_on_action_pressed)
 
+	# The instruction UI lives under a CanvasLayer, which does not inherit the
+	# window theme, so give it the shared one explicitly.
+	if _instruction_panel:
+		_instruction_panel.theme = UITheme.get_shared_theme()
 	if _skip_button:
 		_skip_button.pressed.connect(_on_skip_pressed)
+		UITheme.attach_button_feedback(_skip_button)
+
+	_enlarge_world_labels()
 
 	if _player:
 		_last_player_x = _player.position.x
@@ -164,12 +174,18 @@ func _input(event: InputEvent) -> void:
 	var step_data: Dictionary = STEP_DATA.get(_current_step, {})
 	var goal: String = step_data.get("goal", "")
 	if goal == "":
+		var pressed_at := Vector2.ZERO
 		if event is InputEventScreenTouch and event.pressed:
-			_advance_step()
-			get_viewport().set_input_as_handled()
+			pressed_at = event.position
 		elif event is InputEventMouseButton and event.pressed:
-			_advance_step()
-			get_viewport().set_input_as_handled()
+			pressed_at = event.position
+		else:
+			return
+		# A tap on Skip must reach the button, not be swallowed as "advance".
+		if _skip_button and _skip_button.get_global_rect().has_point(pressed_at):
+			return
+		_advance_step()
+		get_viewport().set_input_as_handled()
 
 
 func _show_step(step: TutorialStep) -> void:
@@ -194,6 +210,7 @@ func _show_step(step: TutorialStep) -> void:
 
 	# Show highlight for relevant area
 	_update_highlight(step)
+	_fit_panel.call_deferred()
 
 	# Reset goal tracking for this step
 	_total_move_distance = 0.0
@@ -202,6 +219,44 @@ func _show_step(step: TutorialStep) -> void:
 	_has_hung = false
 	_has_entered_window = false
 	_has_used_action = false
+
+
+func _fit_panel() -> void:
+	## Sizes the dark panel to the current step's text so short steps are compact
+	## and the long minigame list still fits, then keeps the step counter beneath it.
+	if not _instruction_panel:
+		return
+	var vbox: Control = _instruction_panel.get_node_or_null("VBox")
+	var bg: ColorRect = _instruction_panel.get_node_or_null("PanelBG")
+	if vbox == null or bg == null:
+		return
+	# reset_size() collapses to the MINIMUM width, and wrapped labels have a tiny
+	# minimum width, so pin the column width first and let the labels re-wrap at it.
+	vbox.custom_minimum_size.x = bg.size.x - (vbox.position.x - bg.position.x) * 2.0
+	vbox.reset_size()
+	await get_tree().process_frame  # wrapped labels recompute their height at the new width
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	bg.size.y = (vbox.position.y - bg.position.y) + vbox.get_combined_minimum_size().y + UITheme.SPACE_L
+	if _progress_label:
+		_progress_label.position.y = bg.position.y + bg.size.y + UITheme.SPACE_S
+
+
+func _enlarge_world_labels() -> void:
+	## Small in-world captions (Clothesline, Ledge, Window, Freddy) were 16px.
+	for path in ["Platform1/Label", "Platform2/Label", "TutorialWindow/Label", "Freddy/NameLabel"]:
+		var label := get_node_or_null(path) as Label
+		if label == null:
+			continue
+		label.add_theme_font_size_override("font_size", UITheme.FS_LABEL)
+		label.add_theme_color_override("font_shadow_color", UITheme.COLOR_SHADOW)
+		label.add_theme_constant_override("shadow_offset_x", 2)
+		label.add_theme_constant_override("shadow_offset_y", 2)
+		var width := 280.0
+		label.position = Vector2(-width / 2.0, label.position.y - 18.0)
+		label.size = Vector2(width, 46.0)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _advance_step() -> void:
@@ -322,23 +377,27 @@ func _update_highlight(step: TutorialStep) -> void:
 		TutorialStep.MOVE_LEFT_RIGHT:
 			# Highlight joystick area
 			_highlight_rect.visible = true
-			_highlight_rect.position = Vector2(20, 700)
-			_highlight_rect.size = Vector2(200, 200)
+			_highlight_around(TouchCtl.JOY_REST_CENTER, TouchCtl.JOY_BASE_SIZE)
 			_highlight_rect.color = Color(0, 1, 1, 0.1)
 		TutorialStep.JUMP_STANDING, TutorialStep.JUMP_RUNNING:
 			# Highlight jump button area
 			_highlight_rect.visible = true
-			_highlight_rect.position = Vector2(1650, 750)
-			_highlight_rect.size = Vector2(150, 150)
+			_highlight_around(TouchCtl.JUMP_CENTER, TouchCtl.JUMP_SIZE)
 			_highlight_rect.color = Color(0, 0.8, 1, 0.1)
 		TutorialStep.ACTION_BUTTON:
 			# Highlight action button area
 			_highlight_rect.visible = true
-			_highlight_rect.position = Vector2(1650, 550)
-			_highlight_rect.size = Vector2(150, 150)
+			_highlight_around(TouchCtl.ACTION_CENTER, TouchCtl.ACTION_SIZE)
 			_highlight_rect.color = Color(1, 0.5, 0, 0.1)
 		_:
 			_highlight_rect.visible = false
+
+
+func _highlight_around(center: Vector2, diameter: float) -> void:
+	var pad: float = UITheme.SPACE_L
+	var side: float = diameter + pad * 2.0
+	_highlight_rect.position = center - Vector2(side, side) / 2.0
+	_highlight_rect.size = Vector2(side, side)
 
 
 func _update_progress_label() -> void:

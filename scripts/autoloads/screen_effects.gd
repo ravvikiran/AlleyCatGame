@@ -17,8 +17,10 @@ var _is_shaking: bool = false
 
 var _flash_rect: ColorRect
 var _vignette_rect: ColorRect
-var _freeze_timer: float = 0.0
+var _freeze_end_msec: int = 0
 var _is_frozen: bool = false
+var _last_flash_msec: int = -100000     # white / colour flash overlay
+var _last_vignette_msec: int = -100000  # red damage vignette overlay
 var _slow_mo_tween: Tween
 
 # Camera reference (found dynamically)
@@ -51,8 +53,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# Handle freeze frame
 	if _is_frozen:
-		_freeze_timer -= delta
-		if _freeze_timer <= 0:
+		# Measured in REAL time: while time_scale is 0, `delta` is 0 too, so a
+		# delta-based countdown would never finish and the game would stay frozen.
+		if Time.get_ticks_msec() >= _freeze_end_msec:
 			_is_frozen = false
 			Engine.time_scale = 1.0
 			freeze_ended.emit()
@@ -91,6 +94,12 @@ func _flash_allowed() -> bool:
 	return not SaveManager.get_setting("reduce_motion")
 
 
+func _flash_rate_ok(last_msec: int) -> bool:
+	## Even with reduce-motion off, never flash more than 3 times a second (WCAG
+	## 2.3.1). Rapid combo catches used to flash on every single catch.
+	return Time.get_ticks_msec() - last_msec >= UITheme.FLASH_MIN_GAP_MSEC
+
+
 # --- Public API ---
 
 func shake(intensity: float = 8.0, duration: float = 0.3) -> void:
@@ -121,8 +130,9 @@ func shake_heavy() -> void:
 
 func flash_white(duration: float = 0.1) -> void:
 	## Brief white flash for catches, achievements, power-ups.
-	if not _flash_rect or not _flash_allowed():
+	if not _flash_rect or not _flash_allowed() or not _flash_rate_ok(_last_flash_msec):
 		return
+	_last_flash_msec = Time.get_ticks_msec()
 	_flash_rect.color = Color(1, 1, 1, 0.7)
 	var tween := create_tween()
 	tween.tween_property(_flash_rect, "color:a", 0.0, duration)
@@ -130,8 +140,9 @@ func flash_white(duration: float = 0.1) -> void:
 
 func flash_color(color: Color, duration: float = 0.15) -> void:
 	## Flash a specific color (gold for combos, red for damage).
-	if not _flash_rect or not _flash_allowed():
+	if not _flash_rect or not _flash_allowed() or not _flash_rate_ok(_last_flash_msec):
 		return
+	_last_flash_msec = Time.get_ticks_msec()
 	_flash_rect.color = Color(color.r, color.g, color.b, 0.5)
 	var tween := create_tween()
 	tween.tween_property(_flash_rect, "color:a", 0.0, duration)
@@ -139,8 +150,9 @@ func flash_color(color: Color, duration: float = 0.15) -> void:
 
 func damage_vignette(duration: float = 0.4) -> void:
 	## Red vignette pulse when taking damage.
-	if not _vignette_rect or not _flash_allowed():
+	if not _vignette_rect or not _flash_allowed() or not _flash_rate_ok(_last_vignette_msec):
 		return
+	_last_vignette_msec = Time.get_ticks_msec()
 	_vignette_rect.color = Color(0.8, 0.0, 0.0, 0.4)
 	var tween := create_tween()
 	tween.tween_property(_vignette_rect, "color:a", 0.0, duration).set_ease(Tween.EASE_OUT)
@@ -159,7 +171,7 @@ func freeze_frame(duration: float = 0.05) -> void:
 	if _is_frozen:
 		return
 	_is_frozen = true
-	_freeze_timer = duration
+	_freeze_end_msec = Time.get_ticks_msec() + int(duration * 1000.0)
 	Engine.time_scale = 0.0
 
 

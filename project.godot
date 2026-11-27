@@ -50,8 +50,8 @@ PauseMenu="*res://scenes/ui/pause_menu.tscn"
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep_height"
-window/handheld/orientation=1
+window/stretch/aspect="keep"
+window/handheld/orientation=4
 
 [input]
 

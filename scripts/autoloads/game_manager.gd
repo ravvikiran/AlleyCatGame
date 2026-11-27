@@ -51,14 +51,64 @@ var lives: int = DEFAULT_LIVES
 var minigame_completed: bool = false
 var felicia_window_active: bool = false
 
+# A state requested while a transition was already running (-1 = none).
+var _pending_state: int = -1
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# TransitionManager loads after this autoload, so connect on the next frame.
+	_connect_transition_signal.call_deferred()
+
+
+func _connect_transition_signal() -> void:
+	if is_instance_valid(TransitionManager):
+		TransitionManager.transition_completed.connect(_apply_pending_state)
+	# The very first screen (Title) has no transition, so warm its likely next scene now.
+	_prefetch_next(current_state)
+
+
+func _apply_pending_state() -> void:
+	if _pending_state == -1:
+		# Nothing queued: the new screen is up, so warm the heavy scenes it leads to.
+		_prefetch_next(current_state)
+		return
+	var queued: int = _pending_state
+	_pending_state = -1
+	change_state(queued as GameState)
+
+
+func _prefetch_next(state: GameState) -> void:
+	## Loads the HEAVY scenes the player is likely to reach next on a worker thread,
+	## after the current screen is already showing. (Measured: the Hub took ~700 ms
+	## to load cold, far more than the fade can hide.) Light scenes aren't worth it.
+	var targets: Array[GameState] = []
+	match state:
+		GameState.TITLE_SCREEN, GameState.PLAYER_REGISTRATION, GameState.TUTORIAL:
+			targets = [GameState.ALLEYWAY_HUB]
+		GameState.LOVE_GAME:
+			targets = [GameState.ALLEYWAY_HUB, GameState.GAME_OVER]
+		_:
+			if state in MINIGAME_STATES:
+				targets = [GameState.ALLEYWAY_HUB, GameState.GAME_OVER]
+	for target in targets:
+		var path: String = SCENE_MAP.get(target, "")
+		if path != "":
+			ResourceLoader.load_threaded_request(path)
 
 
 func change_state(new_state: GameState) -> void:
 	# Prevent duplicate game over transitions
 	if new_state == GameState.GAME_OVER and current_state == GameState.GAME_OVER:
+		return
+
+	# A second request while a screen swap is running (a double tap, a death during
+	# a transition) used to update the logical state but NOT the scene, leaving them
+	# out of sync. Queue it and apply it when the running swap finishes. The latest
+	# request wins, except that a pending GAME_OVER can never be overridden.
+	if SCENE_MAP.get(new_state, "") != "" and is_instance_valid(TransitionManager) and TransitionManager.is_transitioning():
+		if _pending_state != GameState.GAME_OVER or new_state == GameState.GAME_OVER:
+			_pending_state = new_state
 		return
 
 	current_state = new_state
@@ -78,7 +128,7 @@ func change_state(new_state: GameState) -> void:
 		# Use transition effects for scene changes
 		var transition_type = _get_transition_type(new_state)
 		if is_instance_valid(TransitionManager) and TransitionManager.has_method("transition_to_scene"):
-			TransitionManager.transition_to_scene(scene_path, transition_type, 0.35)
+			TransitionManager.transition_to_scene(scene_path, transition_type, UITheme.DUR_SLOW)
 		else:
 			var err: Error = get_tree().change_scene_to_file(scene_path)
 			if err != OK:

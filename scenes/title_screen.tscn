@@ -1,16 +1,30 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/scenes/title_screen.gd" id="1_title"]
 
+; Sizes mirror UITheme tokens: DISPLAY=96, H2=56, BODY_LG=44, BODY=40, SMALL=30.
+; Canvas is 1920x1080 landscape.
 [sub_resource type="LabelSettings" id="LabelSettings_title"]
 font_size = 96
 font_color = Color(0, 1, 1, 1)
-outline_size = 4
+outline_size = 6
 outline_color = Color(0, 0.4, 0.4, 1)
 
+[sub_resource type="LabelSettings" id="LabelSettings_subtitle"]
+font_size = 44
+font_color = Color(0.92, 0.94, 1, 1)
+
 [sub_resource type="LabelSettings" id="LabelSettings_normal"]
-font_size = 32
+font_size = 40
+font_color = Color(0.92, 0.94, 1, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_start"]
+font_size = 56
 font_color = Color(1, 1, 1, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_credits"]
+font_size = 30
+font_color = Color(0.7, 0.72, 0.8, 1)
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
@@ -35,10 +49,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -400.0
-offset_top = 100.0
-offset_right = 400.0
-offset_bottom = 240.0
+offset_left = -700.0
+offset_top = 56.0
+offset_right = 700.0
+offset_bottom = 196.0
 grow_horizontal = 2
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -50,15 +64,15 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -300.0
-offset_top = 240.0
-offset_right = 300.0
-offset_bottom = 280.0
+offset_left = -600.0
+offset_top = 200.0
+offset_right = 600.0
+offset_bottom = 262.0
 grow_horizontal = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 text = "A stray cat's quest for love"
-label_settings = SubResource("LabelSettings_normal")
+label_settings = SubResource("LabelSettings_subtitle")
 
 [node name="CatSprite" type="ColorRect" parent="."]
 layout_mode = 1
@@ -66,9 +80,9 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -35.0
-offset_top = 310.0
+offset_top = 285.0
 offset_right = 35.0
-offset_bottom = 400.0
+offset_bottom = 375.0
 grow_horizontal = 2
 color = Color(0, 1, 1, 1)
 
@@ -77,10 +91,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -300.0
-offset_top = 430.0
-offset_right = 300.0
-offset_bottom = 470.0
+offset_left = -900.0
+offset_top = 405.0
+offset_right = -300.0
+offset_bottom = 465.0
 grow_horizontal = 2
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -93,9 +107,9 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -300.0
-offset_top = 490.0
+offset_top = 405.0
 offset_right = 300.0
-offset_bottom = 530.0
+offset_bottom = 465.0
 grow_horizontal = 2
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -107,10 +121,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -300.0
-offset_top = 540.0
-offset_right = 300.0
-offset_bottom = 580.0
+offset_left = 300.0
+offset_top = 405.0
+offset_right = 900.0
+offset_bottom = 465.0
 grow_horizontal = 2
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -122,25 +136,25 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -300.0
-offset_top = 660.0
-offset_right = 300.0
-offset_bottom = 710.0
+offset_left = -500.0
+offset_top = 510.0
+offset_right = 500.0
+offset_bottom = 600.0
 grow_horizontal = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 text = "TAP TO START"
-label_settings = SubResource("LabelSettings_normal")
+label_settings = SubResource("LabelSettings_start")
 
 [node name="LeaderboardButton" type="Button" parent="."]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -220.0
-offset_top = 760.0
-offset_right = -20.0
-offset_bottom = 810.0
+offset_left = -508.0
+offset_top = 640.0
+offset_right = -28.0
+offset_bottom = 768.0
 grow_horizontal = 2
 text = "🏆 LEADERBOARD"
 
@@ -149,10 +163,10 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = 20.0
-offset_top = 760.0
-offset_right = 220.0
-offset_bottom = 810.0
+offset_left = 28.0
+offset_top = 640.0
+offset_right = 508.0
+offset_bottom = 768.0
 grow_horizontal = 2
 text = "📖 HOW TO PLAY"
 
@@ -164,11 +178,12 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -400.0
-offset_top = -50.0
+offset_top = -52.0
 offset_right = 400.0
-offset_bottom = -15.0
+offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
 horizontal_alignment = 1
 vertical_alignment = 1
 text = "Inspired by classic 80s platformers"
+label_settings = SubResource("LabelSettings_credits")

@@ -19,6 +19,10 @@ func _ready() -> void:
 		_skip_button.pressed.connect(_on_skip_pressed)
 		UITheme.attach_button_feedback(_skip_button)
 
+	var panel: PanelContainer = get_node_or_null("Panel") as PanelContainer
+	if panel:
+		panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.COLOR_SURFACE_1, UITheme.COLOR_INFO))
+
 	# Land initial focus on the name field so keyboard users can type immediately.
 	if _name_input:
 		_name_input.grab_focus()

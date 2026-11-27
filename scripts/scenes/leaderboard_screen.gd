@@ -100,7 +100,7 @@ func _build_empty_state() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", UITheme.SPACE_M)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.custom_minimum_size = Vector2(0, 400)
+	box.custom_minimum_size = Vector2(0, 640)
 
 	var icon := Label.new()
 	icon.text = "🏆"
@@ -124,7 +124,7 @@ func _build_empty_state() -> void:
 
 	var cta := Button.new()
 	cta.text = "▶  PLAY NOW"
-	cta.custom_minimum_size = Vector2(240, 56)
+	cta.custom_minimum_size = Vector2(480, UITheme.MIN_TOUCH)
 	cta.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cta.pressed.connect(_on_play_now_pressed)
 	UITheme.attach_button_feedback(cta, false)  # handler already fires haptic
@@ -140,32 +140,37 @@ func _on_play_now_pressed() -> void:
 
 func _create_entry_row(rank: String, name: String, score: String, difficulty: String, date: String, is_header: bool, is_highlighted: bool = false) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = 35
+	row.custom_minimum_size.y = 56
 
 	var rank_label := Label.new()
 	rank_label.text = rank
-	rank_label.custom_minimum_size.x = 60
+	rank_label.custom_minimum_size.x = 140
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var name_label := Label.new()
 	name_label.text = name
-	name_label.custom_minimum_size.x = 200
+	name_label.custom_minimum_size.x = 300
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true  # long names never push the other columns off-screen
 
 	var score_label := Label.new()
 	score_label.text = score
-	score_label.custom_minimum_size.x = 100
+	score_label.custom_minimum_size.x = 220
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	var diff_label := Label.new()
 	diff_label.text = difficulty
-	diff_label.custom_minimum_size.x = 120
+	diff_label.custom_minimum_size.x = 300
 	diff_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var date_label := Label.new()
 	date_label.text = date
-	date_label.custom_minimum_size.x = 120
+	date_label.custom_minimum_size.x = 280
 	date_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	for cell: Label in [rank_label, name_label, score_label, diff_label, date_label]:
+		cell.add_theme_font_size_override("font_size", UITheme.FS_LABEL if is_header else UITheme.FS_BODY)
+		cell.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	if is_highlighted:
 		var highlight_color := UITheme.COLOR_ACCENT

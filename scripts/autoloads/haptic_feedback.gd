@@ -10,7 +10,9 @@ var _is_mobile: bool = false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_is_mobile = OS.has_feature("android") or OS.has_feature("ios")
-	_enabled = _is_mobile  # Only enable on mobile by default
+	# Only on mobile, and only if the saved "haptic_enabled" setting allows it
+	# (it defaults to true, so behaviour is unchanged until a player turns it off).
+	_enabled = _is_mobile and bool(SaveManager.get_setting("haptic_enabled"))
 
 
 # --- Public API ---

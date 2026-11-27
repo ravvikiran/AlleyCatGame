@@ -1,18 +1,21 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/scenes/leaderboard_screen.gd" id="1"]
 
+; Sizes mirror UITheme tokens: H1=72, BODY=40, LABEL=34. Canvas is 1920x1080 landscape.
+; Layout: 48px margins. Header row (title + stat chips) y=24-130, table y=150-840,
+; toast y=848-896, buttons y=904-1032.
 [sub_resource type="LabelSettings" id="LabelSettings_title"]
-font_size = 48
+font_size = 72
 font_color = Color(0, 1, 1, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_normal"]
-font_size = 24
-font_color = Color(1, 1, 1, 1)
+font_size = 40
+font_color = Color(0.92, 0.94, 1, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_toast"]
-font_size = 20
-font_color = Color(0.5, 1, 0.5, 1)
+font_size = 34
+font_color = Color(0.3, 0.9, 0.4, 1)
 
 [node name="LeaderboardScreen" type="Control"]
 layout_mode = 3
@@ -36,71 +39,66 @@ anchor_bottom = 1.0
 
 [node name="TitleLabel" type="Label" parent="Panel"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 20.0
-offset_right = 600.0
-offset_bottom = 80.0
+offset_left = 48.0
+offset_top = 24.0
+offset_right = 848.0
+offset_bottom = 124.0
+vertical_alignment = 1
 text = "🏆 LEADERBOARD"
 label_settings = SubResource("LabelSettings_title")
 
 [node name="PlayerRankLabel" type="Label" parent="Panel"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 90.0
-offset_right = 1200.0
-offset_bottom = 150.0
+offset_left = 880.0
+offset_top = 28.0
+offset_right = 1872.0
+offset_bottom = 124.0
 text = "You: Player | Rank #1 | Best: 0 pts"
 label_settings = SubResource("LabelSettings_normal")
 
 [node name="ScrollContainer" type="ScrollContainer" parent="Panel"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 170.0
-offset_right = 1900.0
-offset_bottom = 900.0
+offset_left = 48.0
+offset_top = 150.0
+offset_right = 1872.0
+offset_bottom = 840.0
 
 [node name="EntriesContainer" type="VBoxContainer" parent="Panel/ScrollContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="ToastLabel" type="Label" parent="Panel"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 848.0
+offset_right = 1872.0
+offset_bottom = 896.0
+visible = false
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "Score shared!"
+label_settings = SubResource("LabelSettings_toast")
+
 [node name="ButtonsContainer" type="HBoxContainer" parent="Panel"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 920.0
-offset_right = 1900.0
-offset_bottom = 980.0
+offset_left = 48.0
+offset_top = 904.0
+offset_right = 1872.0
+offset_bottom = 1032.0
+theme_override_constants/separation = 48
 alignment = 1
 
 [node name="ShareButton" type="Button" parent="Panel/ButtonsContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 50)
+custom_minimum_size = Vector2(440, 128)
 text = "📤 SHARE SCORE"
-
-[node name="Spacer1" type="Control" parent="Panel/ButtonsContainer"]
-layout_mode = 2
-custom_minimum_size = Vector2(40, 0)
 
 [node name="ExportButton" type="Button" parent="Panel/ButtonsContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 50)
+custom_minimum_size = Vector2(440, 128)
 text = "📋 EXPORT ALL"
-
-[node name="Spacer2" type="Control" parent="Panel/ButtonsContainer"]
-layout_mode = 2
-custom_minimum_size = Vector2(40, 0)
 
 [node name="BackButton" type="Button" parent="Panel/ButtonsContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 50)
+custom_minimum_size = Vector2(440, 128)
 text = "← BACK"
-
-[node name="ToastLabel" type="Label" parent="Panel"]
-layout_mode = 0
-offset_left = 760.0
-offset_top = 990.0
-offset_right = 1160.0
-offset_bottom = 1020.0
-visible = false
-horizontal_alignment = 1
-text = "Score shared!"
-label_settings = SubResource("LabelSettings_toast")

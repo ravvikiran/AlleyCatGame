@@ -12,6 +12,8 @@ func _ready() -> void:
 	_panel = get_node_or_null("Panel")
 	if _panel:
 		_panel.visible = false
+		# Controls under a CanvasLayer don't inherit the window theme.
+		_panel.theme = UITheme.get_shared_theme()
 
 	# Connect buttons
 	var resume_btn: Button = get_node_or_null("Panel/VBoxContainer/ResumeButton")
@@ -31,6 +33,8 @@ func _ready() -> void:
 
 	if reduce_motion_toggle:
 		reduce_motion_toggle.button_pressed = bool(SaveManager.get_setting("reduce_motion"))
+		_update_toggle_text(reduce_motion_toggle, reduce_motion_toggle.button_pressed)
+		reduce_motion_toggle.toggled.connect(func(on: bool) -> void: _update_toggle_text(reduce_motion_toggle, on))
 		reduce_motion_toggle.toggled.connect(_on_reduce_motion_toggled)
 		UITheme.attach_button_feedback(reduce_motion_toggle, true)
 
@@ -96,6 +100,11 @@ func _on_restart() -> void:
 func _on_quit() -> void:
 	SaveManager.save()
 	get_tree().quit()
+
+
+func _update_toggle_text(toggle: CheckButton, on: bool) -> void:
+	## State is spelled out in words so it never relies on the small switch icon.
+	toggle.text = "Reduce Motion: %s" % ("ON" if on else "OFF")
 
 
 func _on_reduce_motion_toggled(enabled: bool) -> void:
