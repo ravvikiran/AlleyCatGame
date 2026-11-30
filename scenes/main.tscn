@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/scenes/main.gd" id="1_main"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_loading"]
-font_size = 48
+font_size = 56
 font_color = Color(0, 1, 1, 1)
 
 [node name="Main" type="Control"]
@@ -31,13 +31,13 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -200.0
-offset_top = -30.0
-offset_right = 200.0
-offset_bottom = 30.0
+offset_left = -400.0
+offset_top = -50.0
+offset_right = 400.0
+offset_bottom = 50.0
 grow_horizontal = 2
 grow_vertical = 2
 horizontal_alignment = 1
 vertical_alignment = 1
-text = "LOADING..."
+text = "Loading…"
 label_settings = SubResource("LabelSettings_loading")

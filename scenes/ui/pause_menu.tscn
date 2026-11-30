@@ -42,7 +42,7 @@ offset_right = 320.0
 offset_bottom = 460.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 24
 alignment = 1
 
 [node name="PausedLabel" type="Label" parent="Panel/VBoxContainer"]
@@ -78,4 +78,3 @@ custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 custom_minimum_size = Vector2(0, 128)
 text = "Reduce Motion"
-tooltip_text = "Turns off screen shake and full-screen flashes."

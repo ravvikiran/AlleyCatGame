@@ -6,7 +6,6 @@ extends Control
 @onready var _share_button: Button = $Panel/ButtonsContainer/ShareButton
 @onready var _export_button: Button = $Panel/ButtonsContainer/ExportButton
 @onready var _back_button: Button = $Panel/ButtonsContainer/BackButton
-@onready var _toast_label: Label = $Panel/ToastLabel
 
 
 func _ready() -> void:
@@ -20,8 +19,6 @@ func _ready() -> void:
 		_back_button.pressed.connect(_on_back_pressed)
 		UITheme.attach_button_feedback(_back_button)
 		_back_button.grab_focus()  # focus ring starting point
-	if _toast_label:
-		_toast_label.visible = false
 
 	_populate_leaderboard()
 	_show_player_rank()
@@ -60,9 +57,11 @@ func _populate_leaderboard() -> void:
 			_: rank_text = "#%d" % (i + 1)
 
 		var is_current: bool = entry.get("player_id", "") == LeaderboardManager.get_current_player_id()
+		# Your own row is marked in words too, not only by colour and tint.
+		var shown_name: String = str(entry.get("name", "Unknown")) + ("  (you)" if is_current else "")
 		var row := _create_entry_row(
 			rank_text,
-			entry.get("name", "Unknown"),
+			shown_name,
 			str(entry.get("score", 0)),
 			entry.get("difficulty", ""),
 			entry.get("date", "").substr(0, 10),
@@ -108,15 +107,18 @@ func _build_empty_state() -> void:
 	icon.add_theme_font_size_override("font_size", UITheme.FS_DISPLAY)
 	box.add_child(icon)
 
+	# An unreadable file is not the same as a board nobody has played on yet.
+	var failed: bool = LeaderboardManager.load_failed
+
 	var headline := Label.new()
-	headline.text = "The board is empty"
+	headline.text = "We couldn't read the saved scores" if failed else "The board is empty"
 	headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	headline.add_theme_font_size_override("font_size", UITheme.FS_H2)
 	headline.add_theme_color_override("font_color", UITheme.COLOR_TEXT)
 	box.add_child(headline)
 
 	var subline := Label.new()
-	subline.text = "Play a run and you'll be the first name up here."
+	subline.text = "Your next run will start a fresh board." if failed else "Play a run and you'll be the first name up here."
 	subline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subline.add_theme_font_size_override("font_size", UITheme.FS_BODY)
 	subline.add_theme_color_override("font_color", UITheme.COLOR_TEXT_MUTED)
@@ -205,6 +207,8 @@ func _show_player_rank() -> void:
 	var best: int = LeaderboardManager.get_player_best_score()
 	var total: int = LeaderboardManager.get_total_players()
 	var name: String = LeaderboardManager.get_current_player_name()
+	if name == "":
+		name = "Guest"  # never show an empty PLAYER value
 
 	# Replace the run-on pipe-delimited string with scannable stat chips so each
 	# value has its own label + emphasis instead of blurring into one gray line.
@@ -249,39 +253,29 @@ func _on_share_pressed() -> void:
 	var best: int = LeaderboardManager.get_player_best_score()
 	var rank: int = LeaderboardManager.get_player_rank()
 	if best <= 0:
-		_show_toast("Play a run first — nothing to share yet", false)
+		_toast("Play a run first. There's no score to share yet.", UITheme.ToastKind.WARNING)
 		return
-	LeaderboardManager.share_score(best, rank)
-	_show_toast("Score copied — ready to share", true)
+	# Say what actually happened. On Android the score opens a share/email app; only
+	# on desktop (or when no app is found) does it land on the clipboard.
+	var how: String = LeaderboardManager.share_score(best, rank)
+	var kind: int = UITheme.ToastKind.WARNING if how == "clipboard_fallback" else UITheme.ToastKind.SUCCESS
+	_toast(LeaderboardManager.SHARE_MESSAGES.get(how, "Couldn't share the score"), kind)
 
 
 func _on_export_pressed() -> void:
 	var path: String = LeaderboardManager.export_leaderboard_to_file()
 	if path != "":
-		_show_toast("Exported to %s" % path, true)
+		# user:// is a private folder a player can't browse to, so don't show its path.
+		_toast("Leaderboard exported to the game's data folder", UITheme.ToastKind.SUCCESS)
 	else:
-		_show_toast("Export failed — check storage permissions", false)
+		_toast("Couldn't write the export file. Check your free storage, then try again.", UITheme.ToastKind.ERROR)
 
 
 func _on_back_pressed() -> void:
 	GameManager.change_state(GameManager.GameState.TITLE_SCREEN)
 
 
-func _show_toast(message: String, success: bool = true) -> void:
-	## Success and error toasts must look different — an error styled as success
-	## misleads the player. Color-codes the message and fades it in.
-	if not _toast_label:
-		return
-	_toast_label.text = ("✓  " if success else "⚠  ") + message
-	_toast_label.add_theme_color_override("font_color", UITheme.COLOR_SUCCESS if success else UITheme.COLOR_DANGER)
-	_toast_label.visible = true
-	if not UITheme.reduce_motion():
-		_toast_label.modulate.a = 0.0
-		var tween := create_tween()
-		tween.tween_property(_toast_label, "modulate:a", 1.0, UITheme.DUR_BASE)
-	else:
-		_toast_label.modulate.a = 1.0
-	get_tree().create_timer(2.0).timeout.connect(func():
-		if _toast_label:
-			_toast_label.visible = false
-	)
+func _toast(message: String, kind: int) -> void:
+	# Wide, and anchored by its bottom edge just above the button row (which starts at
+	# y=904), so even a message that wraps grows upward instead of covering the buttons.
+	UITheme.show_toast(self, message, kind, 2.5, -1.0, 896.0, 1500.0, true)

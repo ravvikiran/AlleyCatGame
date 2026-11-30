@@ -46,6 +46,7 @@ func _ready() -> void:
 	_setup_daily_ui()
 	# Create streak display
 	_setup_streak_ui()
+	_add_scrims()
 
 	# Connect signals
 	if ScoreManager:
@@ -87,6 +88,33 @@ func _process(_delta: float) -> void:
 
 
 # --- Layout ---
+
+# Backing for HUD text. Rooms range from near-black to pale gold, and gold-on-gold
+# measured 1:1. At 75% opacity the worst case (cream) still gives >= 4.9:1 for every
+# HUD colour, and on a dark room it is nearly invisible.
+const SCRIM_ALPHA := 0.75
+
+
+func _make_scrim(rect: Rect2) -> Panel:
+	var scrim := Panel.new()
+	scrim.name = "Scrim"
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scrim.position = rect.position
+	scrim.size = rect.size
+	var style := UITheme.make_bar_style(Color(UITheme.COLOR_SURFACE_0.r, UITheme.COLOR_SURFACE_0.g, UITheme.COLOR_SURFACE_0.b, SCRIM_ALPHA), UITheme.RADIUS_M)
+	scrim.add_theme_stylebox_override("panel", style)
+	return scrim
+
+
+func _add_scrims() -> void:
+	# Behind everything else in the HUD: first children draw first.
+	var left := _make_scrim(Rect2(MARGIN - 16, 4, LEFT_W + 32, 240))
+	add_child(left)
+	move_child(left, 0)
+	var right := _make_scrim(Rect2(1920 - MARGIN - RIGHT_W - 16, 4, RIGHT_W + 32, 118))
+	add_child(right)
+	move_child(right, 0)
+
 
 func _hud_label_settings(font_size: int, color: Color) -> LabelSettings:
 	var ls := LabelSettings.new()
@@ -137,6 +165,8 @@ func _setup_combo_ui() -> void:
 		_combo_container.size = Vector2(COMBO_W, 150)
 		_combo_container.visible = false
 		add_child(_combo_container)
+		# Its own scrim, so it only appears while the combo does.
+		_combo_container.add_child(_make_scrim(Rect2(0, 0, COMBO_W, 148)))
 
 	# Combo text
 	_combo_label = Label.new()
@@ -302,6 +332,8 @@ func _update_high_score(high: int) -> void:
 func _update_lives(lives: int) -> void:
 	if not _lives_container:
 		return
+	# The icons are plain squares with no text, so say the count for screen readers.
+	UITheme.set_a11y(_lives_container, "%d %s left" % [lives, "life" if lives == 1 else "lives"])
 
 	# Clear existing life icons
 	for child in _lives_container.get_children():

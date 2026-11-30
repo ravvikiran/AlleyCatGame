@@ -47,6 +47,11 @@ func create_character_visual(character_id: String, fallback_color: Color) -> Nod
 
 	# Try SpriteFrames resource (animated)
 	var sprite_frames := AssetLoader.load_character_spriteframes(character_id)
+	# A SpriteFrames file can load even when the PNGs it points to are missing or
+	# not imported. Its frames are then empty and the character is INVISIBLE, so
+	# treat "no drawable first frame" as missing art and use the fallbacks below.
+	if sprite_frames and not _has_drawable_frame(sprite_frames):
+		sprite_frames = null
 	if sprite_frames:
 		var sprite := AnimatedSprite2D.new()
 		sprite.sprite_frames = sprite_frames
@@ -165,6 +170,13 @@ func _create_colored_rect(color: Color, size: Vector2) -> Node2D:
 	rect.position = -size / 2.0
 	container.add_child(rect)
 	return container
+
+
+func _has_drawable_frame(frames: SpriteFrames) -> bool:
+	for anim in frames.get_animation_names():
+		if frames.get_frame_count(anim) > 0 and frames.get_frame_texture(anim, 0) != null:
+			return true
+	return false
 
 
 func _scale_to_height(node: Node2D, source_height: float, target_height: float) -> void:

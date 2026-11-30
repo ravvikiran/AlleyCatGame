@@ -23,6 +23,18 @@ func _ready() -> void:
 	if panel:
 		panel.add_theme_stylebox_override("panel", UITheme.make_panel(UITheme.COLOR_SURFACE_1, UITheme.COLOR_INFO))
 
+	# Enter moves on instead of making keyboard users hunt for the button:
+	# name -> email -> submit.
+	if _name_input:
+		_name_input.text_submitted.connect(func(_t: String) -> void:
+			if _email_input:
+				_email_input.grab_focus()
+		)
+		UITheme.set_a11y(_name_input, "Your name")
+	if _email_input:
+		_email_input.text_submitted.connect(func(_t: String) -> void: _on_play_pressed())
+		UITheme.set_a11y(_email_input, "Email, optional", "Used as your unique ID on the leaderboard")
+
 	# Land initial focus on the name field so keyboard users can type immediately.
 	if _name_input:
 		_name_input.grab_focus()
@@ -34,7 +46,10 @@ func _ready() -> void:
 		if _name_input:
 			_name_input.text = LeaderboardManager.get_current_player_name()
 		if _email_input:
-			_email_input.text = LeaderboardManager.get_current_player_id()
+			# A player without an email has their lowercased name as ID. Pre-filling that
+			# into the email box would fail validation, so only fill real email IDs.
+			var known_id: String = LeaderboardManager.get_current_player_id()
+			_email_input.text = known_id if "@" in known_id else ""
 
 
 func _on_play_pressed() -> void:

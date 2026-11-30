@@ -32,15 +32,58 @@ const DEFAULT_DATA: Dictionary = {
 	"stats_all_time": {},
 }
 
+const BACKUP_PATH: String = "user://midnight_prowl_save.json.bak"
+const CORRUPT_PATH: String = "user://midnight_prowl_save.json.corrupt"
+
+## What the player should be told after the last load. Read once with consume_load_notice().
+enum LoadNotice { NONE, RESTORED_BACKUP, RESET }
+
 var _cached_data: Dictionary = {}
 var _games_played_incremented: bool = false
+var _load_notice: int = LoadNotice.NONE
 
 
 func _ready() -> void:
-	_cached_data = load_data()
+	_cached_data = _load_with_recovery(true)
 
 
-func save() -> void:
+func consume_load_notice() -> int:
+	## Returns the pending notice once, then clears it, so a screen shows it one time.
+	var notice: int = _load_notice
+	_load_notice = LoadNotice.NONE
+	return notice
+
+
+func write_text_atomic(path: String, text: String, keep_backup: bool = false) -> bool:
+	## Writes to a temp file, checks what actually reached storage, and only then
+	## swaps it over the real file. A kill or a full disk mid-write used to leave a
+	## truncated save that the next launch silently replaced with defaults.
+	var temp_path: String = path + ".tmp"
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	if file == null:
+		push_error("SaveManager: cannot open %s for writing (error %d)." % [temp_path, FileAccess.get_open_error()])
+		return false
+	file.store_string(text)
+	file.close()
+
+	if FileAccess.get_file_as_string(temp_path) != text:
+		push_error("SaveManager: %s did not verify after writing (storage full?)." % temp_path)
+		DirAccess.remove_absolute(temp_path)
+		return false
+
+	# Keep the previous good copy, but never replace a good backup with a bad file.
+	if keep_backup and FileAccess.file_exists(path) and _read_json_file(path) != null:
+		DirAccess.copy_absolute(path, path + ".bak")
+
+	var err: Error = DirAccess.rename_absolute(temp_path, path)
+	if err != OK:
+		push_error("SaveManager: could not move %s into place (error %d)." % [temp_path, err])
+		return false
+	return true
+
+
+func save() -> bool:
+	## Returns true when the save reached storage.
 	# Update cached data with current game state
 	_cached_data["save_version"] = SAVE_VERSION
 	if is_instance_valid(ScoreManager):
@@ -65,12 +108,7 @@ func save() -> void:
 			_cached_data[key] = stats_data[key]
 
 	var json_string: String = JSON.stringify(_cached_data, "\t")
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file:
-		file.store_string(json_string)
-		file.close()
-	else:
-		push_error("SaveManager: Failed to open save file for writing.")
+	return write_text_atomic(SAVE_PATH, json_string, true)
 
 
 func increment_games_played() -> void:
@@ -85,32 +123,61 @@ func reset_session_flags() -> void:
 
 
 func load_data() -> Dictionary:
+	## Read-only view of the save for other managers. They each call this in their own
+	## _ready, so it must NOT record notices or touch files; only _ready() does that.
+	return _load_with_recovery(false)
+
+
+func _load_with_recovery(announce: bool) -> Dictionary:
+	if announce:
+		_load_notice = LoadNotice.NONE
+
 	if not FileAccess.file_exists(SAVE_PATH):
+		# A first launch has nothing to restore. But if the main file vanished while a
+		# backup exists (an interrupted swap), use the backup.
+		var orphan_backup: Variant = _read_json_file(BACKUP_PATH) if FileAccess.file_exists(BACKUP_PATH) else null
+		if orphan_backup != null:
+			if announce:
+				_load_notice = LoadNotice.RESTORED_BACKUP
+			return _with_defaults(orphan_backup)
 		return DEFAULT_DATA.duplicate(true)
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if not file:
-		push_warning("SaveManager: Failed to open save file, using defaults.")
-		return DEFAULT_DATA.duplicate(true)
+	var data: Variant = _read_json_file(SAVE_PATH)
+	if data != null:
+		return _with_defaults(data)
 
-	var json_string: String = file.get_as_text()
-	file.close()
+	# The save exists but can't be read. Keep it aside (it may be recoverable by hand),
+	# then try the last good backup before giving up.
+	if announce:
+		push_warning("SaveManager: %s is unreadable; keeping a copy at %s." % [SAVE_PATH, CORRUPT_PATH])
+		DirAccess.copy_absolute(SAVE_PATH, CORRUPT_PATH)
+	var backup: Variant = _read_json_file(BACKUP_PATH) if FileAccess.file_exists(BACKUP_PATH) else null
+	if backup != null:
+		if announce:
+			_load_notice = LoadNotice.RESTORED_BACKUP
+		return _with_defaults(backup)
+	if announce:
+		_load_notice = LoadNotice.RESET
+	return DEFAULT_DATA.duplicate(true)
 
+
+func _read_json_file(path: String) -> Variant:
+	## Returns the parsed Dictionary, or null if the file is missing, empty, cut off,
+	## or isn't a JSON object.
+	if not FileAccess.file_exists(path):
+		return null
 	var json := JSON.new()
-	var error: Error = json.parse(json_string)
-	if error != OK:
-		push_warning("SaveManager: JSON parse error at line %d: %s. Using defaults." % [json.get_error_line(), json.get_error_message()])
-		return DEFAULT_DATA.duplicate(true)
-
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		return null
 	var data: Variant = json.get_data()
-	if data is Dictionary:
-		# Merge with defaults to handle missing keys from older saves
-		var merged: Dictionary = DEFAULT_DATA.duplicate(true)
-		_merge_dict(merged, data)
-		return merged
-	else:
-		push_warning("SaveManager: Save data is not a Dictionary. Using defaults.")
-		return DEFAULT_DATA.duplicate(true)
+	return data if data is Dictionary else null
+
+
+func _with_defaults(data: Dictionary) -> Dictionary:
+	## Fill gaps from older saves with defaults.
+	var merged: Dictionary = DEFAULT_DATA.duplicate(true)
+	_merge_dict(merged, data)
+	return merged
 
 
 func get_setting(key: String) -> Variant:
@@ -132,10 +199,29 @@ func reset() -> void:
 
 func _merge_dict(base: Dictionary, override: Dictionary) -> void:
 	for key in override:
-		if base.has(key) and base[key] is Dictionary and override[key] is Dictionary:
-			_merge_dict(base[key], override[key])
-		elif override[key] != null:
-			base[key] = override[key]
+		var value: Variant = override[key]
+		if value == null:
+			continue
+		if base.has(key):
+			var expected: Variant = base[key]
+			if expected is Dictionary:
+				# Only merge real objects. A hand-edited "settings": 5 used to replace the
+				# whole settings dictionary and crash every get_setting() call.
+				if value is Dictionary:
+					_merge_dict(expected, value)
+				continue
+			if not _same_kind(expected, value):
+				continue  # wrong type for this key: keep the default
+		base[key] = value
+
+
+func _same_kind(a: Variant, b: Variant) -> bool:
+	# JSON has one number type, so int defaults legitimately arrive as floats.
+	var a_is_number: bool = a is int or a is float
+	var b_is_number: bool = b is int or b is float
+	if a_is_number and b_is_number:
+		return true
+	return typeof(a) == typeof(b)
 
 
 func _notification(what: int) -> void:

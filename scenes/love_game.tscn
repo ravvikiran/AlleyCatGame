@@ -9,7 +9,7 @@
 size = Vector2(40, 60)
 
 [sub_resource type="LabelSettings" id="LabelSettings_hud"]
-font_size = 28
+font_size = 48
 font_color = Color(1, 1, 1, 1)
 
 [node name="LoveGame" type="Node2D"]

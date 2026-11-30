@@ -157,6 +157,9 @@ func _ready() -> void:
 		UITheme.attach_button_feedback(_skip_button)
 
 	_enlarge_world_labels()
+	# Re-word ONLY the prompt if the player switches between touch and keys mid-step
+	# (re-running _show_step would reset the step's practice progress).
+	UITheme.input_kind_changed.connect(func(_k: int) -> void: _refresh_action_prompt())
 
 	if _player:
 		_last_player_x = _player.position.x
@@ -188,6 +191,16 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	## Keyboard / gamepad: Enter or A advances the read-only steps. On the practice
+	## steps Space is the jump key, so it must not advance them, and a focused Skip
+	## button keeps its own Enter/A press.
+	var step_data: Dictionary = STEP_DATA.get(_current_step, {})
+	if step_data.get("goal", "") == "" and event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_advance_step()
+
+
 func _show_step(step: TutorialStep) -> void:
 	var data: Dictionary = STEP_DATA.get(step, {})
 	if data.is_empty():
@@ -197,8 +210,7 @@ func _show_step(step: TutorialStep) -> void:
 		_title_label.text = data.get("title", "")
 	if _description_label:
 		_description_label.text = data.get("description", "")
-	if _action_label:
-		_action_label.text = "→ %s" % data.get("action", "")
+	_refresh_action_prompt()
 
 	# Show/hide controls
 	if _touch_controller:
@@ -219,6 +231,18 @@ func _show_step(step: TutorialStep) -> void:
 	_has_hung = false
 	_has_entered_window = false
 	_has_used_action = false
+
+
+func _refresh_action_prompt() -> void:
+	if not _action_label:
+		return
+	var data: Dictionary = STEP_DATA.get(_current_step, {})
+	var action: String = str(data.get("action", ""))
+	# "Tap anywhere to continue" -> "Press Enter to continue" for keyboard/gamepad.
+	if action.begins_with("Tap") and UITheme.last_input != UITheme.InputKind.TOUCH:
+		var verb: String = "Press Enter" if UITheme.last_input == UITheme.InputKind.KEYBOARD else "Press A"
+		action = verb + action.trim_prefix("Tap anywhere").trim_prefix("Tap")
+	_action_label.text = "→ %s" % action
 
 
 func _fit_panel() -> void:

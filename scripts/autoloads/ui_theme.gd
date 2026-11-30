@@ -225,7 +225,137 @@ static func slide_in(node: Control, from_offset: Vector2, duration: float = DUR_
 	return tween
 
 
+# --- Toasts ------------------------------------------------------------------
+# One message style for every screen. Meaning is carried by the icon AND the
+# colour, never by colour alone. It ignores input, so it never blocks a tap.
+
+enum ToastKind { INFO, SUCCESS, WARNING, ERROR }
+
+
+static func show_toast(host: Node, message: String, kind: int = ToastKind.INFO, hold: float = 2.5, x: float = -1.0, y: float = 830.0, width: float = 1100.0, bottom_anchored: bool = false) -> void:
+	## y is the toast's top edge, or its BOTTOM edge when bottom_anchored (use that
+	## above a button row, where a wrapped two-line message must grow upward).
+	if host == null or not host.is_inside_tree():
+		return
+	# One toast per screen: a new message replaces the old one immediately.
+	var old: Node = host.get_node_or_null("Toast")
+	if old:
+		host.remove_child(old)
+		old.queue_free()
+
+	var color: Color = COLOR_INFO
+	var icon: String = "ℹ"
+	match kind:
+		ToastKind.SUCCESS:
+			color = COLOR_SUCCESS
+			icon = "✓"
+		ToastKind.WARNING:
+			color = COLOR_WARNING
+			icon = "⚠"
+		ToastKind.ERROR:
+			color = COLOR_DANGER
+			icon = "✕"
+
+	var panel := PanelContainer.new()
+	panel.name = "Toast"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A live region: a screen reader announces the message when it appears (errors
+	# interrupt, everything else waits its turn). 1 = polite, 2 = assertive.
+	panel.set("accessibility_live", 2 if kind == ToastKind.ERROR else 1)
+	panel.set("accessibility_name", message)
+	panel.z_index = 50
+	panel.position = Vector2(x if x >= 0.0 else (1920.0 - width) / 2.0, y)
+	panel.custom_minimum_size = Vector2(width, 0)
+	var style := make_panel(Color(COLOR_SURFACE_1.r, COLOR_SURFACE_1.g, COLOR_SURFACE_1.b, 0.96), color)
+	style.border_color = color
+	style.content_margin_top = SPACE_XS
+	style.content_margin_bottom = SPACE_XS
+	panel.add_theme_stylebox_override("panel", style)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", SPACE_S)
+	panel.add_child(row)
+
+	var icon_label := Label.new()
+	icon_label.text = icon
+	icon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_label.add_theme_font_size_override("font_size", FS_LABEL)
+	icon_label.add_theme_color_override("font_color", color)
+	icon_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon_label)
+
+	var text_label := Label.new()
+	text_label.text = message
+	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_label.add_theme_font_size_override("font_size", FS_LABEL)
+	text_label.add_theme_color_override("font_color", COLOR_TEXT)
+	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_label.custom_minimum_size.x = width - 2.0 * (SPACE_M + BORDER_W) - 60.0
+	row.add_child(text_label)
+
+	host.add_child(panel)
+	if bottom_anchored:
+		# Wrapped labels only know their height after a layout pass, so stay invisible
+		# for two frames, then lift the panel so its bottom edge sits at y.
+		panel.modulate.a = 0.0
+		await host.get_tree().process_frame
+		await host.get_tree().process_frame
+		if not is_instance_valid(panel):
+			return
+		panel.position.y = y - panel.size.y
+	fade_in(panel, DUR_BASE)
+
+	# Longer messages stay longer, so a two-line warning can actually be read.
+	var stay: float = maxf(hold, 1.0 + 0.05 * message.length())
+	var tween := panel.create_tween()
+	tween.tween_interval(DUR_BASE + stay)
+	if not reduce_motion():
+		tween.tween_property(panel, "modulate:a", 0.0, DUR_BASE).set_ease(Tween.EASE_IN)
+	tween.tween_callback(panel.queue_free)
+
+
 # --- Interaction feedback --------------------------------------------------
+
+# --- Input-aware prompts -----------------------------------------------------
+# "TAP TO START" is wrong for someone holding a controller or using a keyboard.
+
+enum InputKind { TOUCH, KEYBOARD, GAMEPAD }
+
+static var last_input: int = InputKind.TOUCH
+signal input_kind_changed(kind: int)
+
+
+func _input(event: InputEvent) -> void:
+	var kind: int = last_input
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		kind = InputKind.TOUCH
+	elif event is InputEventKey and event.pressed:
+		kind = InputKind.KEYBOARD
+	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		kind = InputKind.GAMEPAD
+	if kind != last_input:
+		last_input = kind
+		input_kind_changed.emit(kind)
+
+
+static func prompt_verb() -> String:
+	## "TAP" / "PRESS ENTER" / "PRESS A", for prompts like "TAP TO START".
+	match last_input:
+		InputKind.KEYBOARD:
+			return "PRESS ENTER"
+		InputKind.GAMEPAD:
+			return "PRESS A"
+	return "TAP"
+
+
+static func set_a11y(node: Control, accessible_name: String, description: String = "") -> void:
+	## Screen-reader name/description (Godot 4.6 AccessKit). Uses set() so an engine
+	## without these properties ignores it instead of failing to compile.
+	node.set("accessibility_name", accessible_name)
+	if description != "":
+		node.set("accessibility_description", description)
+
 
 static func make_focus_style() -> StyleBoxFlat:
 	## A visible focus ring for keyboard/controller navigation. Transparent fill
@@ -259,10 +389,12 @@ static func attach_button_feedback(button: Button, haptic: bool = true) -> void:
 
 	# Accessible name: if no tooltip is set, derive one from the label with emoji
 	# stripped, so screen readers / hover get plain text.
-	if button.tooltip_text == "":
-		var plain := _strip_leading_symbols(button.text)
-		if plain != "":
-			button.tooltip_text = plain
+	# Screen readers get a plain name, so "📤 SHARE SCORE" isn't read as an emoji.
+	# (No auto tooltip: Godot draws tooltips as a small, unthemed popup that pops up
+	# over neighbouring buttons and is noise on a touch game.)
+	var plain: String = _strip_leading_symbols(button.text)
+	if plain != "" and str(button.get("accessibility_name")) == "":
+		button.set("accessibility_name", plain)
 
 	button.button_down.connect(func() -> void:
 		_press_haptic(haptic)

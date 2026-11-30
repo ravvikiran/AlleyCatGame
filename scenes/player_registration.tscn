@@ -45,7 +45,7 @@ grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 24
 
 [node name="TitleLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
@@ -65,7 +65,7 @@ placeholder_text = "Enter your name..."
 
 [node name="EmailLabel" type="Label" parent="Panel/VBox"]
 layout_mode = 2
-text = "Email (optional, used as your unique ID)"
+text = "Email (optional, keeps your scores yours)"
 label_settings = SubResource("LabelSettings_normal")
 
 [node name="EmailInput" type="LineEdit" parent="Panel/VBox"]

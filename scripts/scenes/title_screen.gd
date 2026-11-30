@@ -33,9 +33,13 @@ var _achievements_label: Label
 func _ready() -> void:
 	_calm = UITheme.reduce_motion()
 	AudioManager.play_music("title")
+	_refresh_prompt()
+	UITheme.input_kind_changed.connect(func(_k: int) -> void: _refresh_prompt())
 
 	# Check if this is first launch
 	_is_first_launch = not SaveManager.get_setting("tutorial_completed")
+
+	_show_freddy()
 
 	# Create atmospheric background particles
 	_create_background_particles()
@@ -73,11 +77,56 @@ func _ready() -> void:
 	# Animate UI entrance
 	_animate_entrance()
 
+	_show_save_notice()
+
 	# Auto-launch tutorial on first ever launch
 	if _is_first_launch and not LeaderboardManager.is_player_registered():
 		get_tree().create_timer(0.5).timeout.connect(func():
 			GameManager.change_state(GameManager.GameState.PLAYER_REGISTRATION)
 		)
+
+
+func _refresh_prompt() -> void:
+	if _start_label:
+		_start_label.text = "%s TO START" % UITheme.prompt_verb()
+
+
+func _show_freddy() -> void:
+	## The title used a plain cyan rectangle as a stand-in for Freddy. VisualFactory
+	## already builds him (his real animated sprite when the art is imported, else the
+	## game's procedural cat), so use that in the same spot.
+	var placeholder: ColorRect = get_node_or_null("CatSprite") as ColorRect
+	if placeholder == null:
+		return
+	var freddy: Node2D = VisualFactory.create_freddy_visual()
+	if freddy == null:
+		return  # keep the placeholder rather than show nothing
+	var holder := Control.new()
+	holder.name = "Freddy"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = placeholder.position
+	holder.size = placeholder.size
+	add_child(holder)
+	move_child(holder, placeholder.get_index())
+	# Character visuals (sprite and procedural cat alike) are ~64 px tall, drawn
+	# around their own centre: centre him in the 70x90 slot at 1.5x (~96 px).
+	freddy.position = placeholder.size / 2.0
+	freddy.scale = Vector2(1.5, 1.5)
+	holder.add_child(freddy)
+	placeholder.visible = false
+
+
+func _show_save_notice() -> void:
+	## If the save file was damaged, say so once, plainly, instead of quietly handing
+	## the player an empty profile.
+	var notice: int = SaveManager.consume_load_notice()
+	if notice == SaveManager.LoadNotice.NONE:
+		return
+	var message: String = "Your save was damaged, so we restored your last good copy. Your most recent progress may be missing."
+	if notice == SaveManager.LoadNotice.RESET:
+		message = "We couldn't read your saved progress, so you're starting fresh."
+	# Left side of the lower area: clear of the daily panel (right) and the button row (above).
+	UITheme.show_toast(self, message, UITheme.ToastKind.WARNING, 8.0, 60.0, 790.0, 1100.0)
 
 
 func _process(delta: float) -> void:
@@ -116,6 +165,21 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if _is_over_button(pressed_at):
+		return
+	_request_start()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	## Keyboard / gamepad start. A focused button consumes ui_accept itself, so this
+	## only fires when nothing is focused: "TAP TO START" has no button of its own.
+	if event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_request_start()
+
+
+func _request_start() -> void:
+	# A first launch is already on its way to registration; ignore starts meanwhile.
+	if _is_first_launch and not LeaderboardManager.is_player_registered():
 		return
 	if _start_requested:
 		return

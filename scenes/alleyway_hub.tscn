@@ -18,7 +18,7 @@ size = Vector2(40, 60)
 size = Vector2(1920, 20)
 
 [sub_resource type="LabelSettings" id="LabelSettings_hud"]
-font_size = 28
+font_size = 48
 font_color = Color(1, 1, 1, 1)
 
 [node name="AlleywayHub" type="Node2D"]

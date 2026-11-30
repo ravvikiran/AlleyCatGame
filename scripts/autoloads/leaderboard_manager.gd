@@ -13,9 +13,25 @@ var _leaderboard: Array = []  # Array of {player_id, name, score, difficulty, da
 var _current_player_id: String = ""
 var _current_player_name: String = ""
 
+## True when a leaderboard file existed but could not be read, so the screen can say
+## so instead of showing a misleading "the board is empty".
+var load_failed: bool = false
+
+## What each result of share_score() should tell the player.
+const SHARE_MESSAGES: Dictionary = {
+	"clipboard": "Score copied to clipboard",
+	"share_sheet": "Opening share options...",
+	"email": "Opening your email app...",
+	"clipboard_fallback": "No email app found, so the score was copied instead",
+}
+
 
 func _ready() -> void:
 	_load_leaderboard()
+	# The profile is independent of the leaderboard file. It used to be loaded only at
+	# the end of _load_leaderboard(), which returns early on a first run with no scores,
+	# so a registered player was forgotten on every restart until their first score.
+	_load_player_profile()
 
 
 # --- Player Registration ---
@@ -116,17 +132,15 @@ func get_total_players() -> int:
 
 # --- Share / Export ---
 
-func share_score(score: int, rank: int) -> void:
-	## Share score via Android share intent (email, social media, messaging apps).
+func share_score(score: int, rank: int) -> String:
+	## Shares the score and says HOW, so the screen can tell the player the truth:
+	## "clipboard", "share_sheet", "email" or "clipboard_fallback" (see SHARE_MESSAGES).
 	var share_text: String = _build_share_text(score, rank)
 
 	if OS.has_feature("android"):
-		# Use Android share intent via Godot plugin or mailto fallback
-		_android_share(share_text)
-	else:
-		# Desktop fallback: copy to clipboard
-		DisplayServer.clipboard_set(share_text)
-		print("Score copied to clipboard: %s" % share_text)
+		return _android_share(share_text)
+	DisplayServer.clipboard_set(share_text)
+	return "clipboard"
 
 
 func export_leaderboard_to_file() -> String:
@@ -196,17 +210,22 @@ func _build_share_text(score: int, rank: int) -> String:
 	return text
 
 
-func _android_share(text: String) -> void:
+func _android_share(text: String) -> String:
 	## Trigger Android share intent using Godot's OS.shell_open or JavaSingleton.
 	if Engine.has_singleton("GodotShare"):
 		# If a share plugin is installed
 		var share = Engine.get_singleton("GodotShare")
 		share.shareText("My Midnight Prowl Score!", "Share Score", text)
-	else:
-		# Fallback: try to open a mailto link
-		var encoded_text: String = text.uri_encode()
-		var mailto: String = "mailto:?subject=My%20Midnight%20Prowl%20Score&body=%s" % encoded_text
-		OS.shell_open(mailto)
+		return "share_sheet"
+
+	# Fallback: try to open a mailto link
+	var encoded_text: String = text.uri_encode()
+	var mailto: String = "mailto:?subject=My%20Midnight%20Prowl%20Score&body=%s" % encoded_text
+	if OS.shell_open(mailto) == OK:
+		return "email"
+	# No app handled it. Don't leave the player with nothing: put it on the clipboard.
+	DisplayServer.clipboard_set(text)
+	return "clipboard_fallback"
 
 
 func _find_player_entry(player_id: String) -> int:
@@ -233,41 +252,35 @@ func _save_leaderboard() -> void:
 		"entries": _leaderboard,
 	}
 	var json_string: String = JSON.stringify(data, "\t")
-	var file := FileAccess.open(LEADERBOARD_PATH, FileAccess.WRITE)
-	if file:
-		file.store_string(json_string)
-		file.close()
+	if not SaveManager.write_text_atomic(LEADERBOARD_PATH, json_string):
+		push_warning("LeaderboardManager: the leaderboard could not be saved.")
 
 
 func _load_leaderboard() -> void:
+	_leaderboard = []
+	load_failed = false
 	if not FileAccess.file_exists(LEADERBOARD_PATH):
-		_leaderboard = []
 		return
-
-	var file := FileAccess.open(LEADERBOARD_PATH, FileAccess.READ)
-	if not file:
-		_leaderboard = []
-		return
-
-	var json_string: String = file.get_as_text()
-	file.close()
 
 	var json := JSON.new()
-	var error: Error = json.parse(json_string)
-	if error != OK:
-		push_warning("LeaderboardManager: Failed to parse leaderboard file.")
-		_leaderboard = []
+	var parsed_ok: bool = json.parse(FileAccess.get_file_as_string(LEADERBOARD_PATH)) == OK
+	var data: Variant = json.get_data() if parsed_ok else null
+	if not (data is Dictionary) or not (data.get("entries") is Array):
+		# Keep the unreadable file aside and say so, rather than showing an empty board
+		# that the next score would silently overwrite.
+		push_warning("LeaderboardManager: leaderboard file is unreadable; keeping a copy.")
+		DirAccess.copy_absolute(LEADERBOARD_PATH, LEADERBOARD_PATH + ".corrupt")
+		load_failed = true
 		return
 
-	var data: Variant = json.get_data()
-	if data is Dictionary and data.has("entries"):
-		_leaderboard = data["entries"]
-		_leaderboard.sort_custom(_sort_by_score)
-	else:
-		_leaderboard = []
-
-	# Load saved player profile
-	_load_player_profile()
+	for entry in data["entries"]:
+		# A hand-edited or damaged row must not crash sorting or the table.
+		if not (entry is Dictionary) or not (entry.get("score") is int or entry.get("score") is float):
+			continue
+		for text_key in ["player_id", "name", "difficulty", "date"]:
+			entry[text_key] = str(entry.get(text_key, ""))
+		_leaderboard.append(entry)
+	_leaderboard.sort_custom(_sort_by_score)
 
 
 func _save_player_profile() -> void:
@@ -277,10 +290,8 @@ func _save_player_profile() -> void:
 		"player_id": _current_player_id,
 		"name": _current_player_name,
 	}
-	var file := FileAccess.open(profile_path, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(data))
-		file.close()
+	if not SaveManager.write_text_atomic(profile_path, JSON.stringify(data)):
+		push_warning("LeaderboardManager: the player profile could not be saved.")
 
 
 func _load_player_profile() -> void:
@@ -288,14 +299,10 @@ func _load_player_profile() -> void:
 	if not FileAccess.file_exists(profile_path):
 		return
 
-	var file := FileAccess.open(profile_path, FileAccess.READ)
-	if not file:
-		return
-
 	var json := JSON.new()
-	if json.parse(file.get_as_text()) == OK:
-		var data: Variant = json.get_data()
-		if data is Dictionary:
-			_current_player_id = data.get("player_id", "")
-			_current_player_name = data.get("name", "")
-	file.close()
+	if json.parse(FileAccess.get_file_as_string(profile_path)) != OK:
+		return
+	var data: Variant = json.get_data()
+	if data is Dictionary:
+		_current_player_id = str(data.get("player_id", ""))
+		_current_player_name = str(data.get("name", ""))

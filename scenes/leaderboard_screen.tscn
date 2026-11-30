@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/scenes/leaderboard_screen.gd" id="1"]
 
@@ -13,9 +13,7 @@ font_color = Color(0, 1, 1, 1)
 font_size = 40
 font_color = Color(0.92, 0.94, 1, 1)
 
-[sub_resource type="LabelSettings" id="LabelSettings_toast"]
-font_size = 34
-font_color = Color(0.3, 0.9, 0.4, 1)
+
 
 [node name="LeaderboardScreen" type="Control"]
 layout_mode = 3
@@ -67,17 +65,6 @@ offset_bottom = 840.0
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ToastLabel" type="Label" parent="Panel"]
-layout_mode = 0
-offset_left = 48.0
-offset_top = 848.0
-offset_right = 1872.0
-offset_bottom = 896.0
-visible = false
-horizontal_alignment = 1
-vertical_alignment = 1
-text = "Score shared!"
-label_settings = SubResource("LabelSettings_toast")
 
 [node name="ButtonsContainer" type="HBoxContainer" parent="Panel"]
 layout_mode = 0

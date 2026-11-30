@@ -107,6 +107,11 @@ func change_state(new_state: GameState) -> void:
 	# out of sync. Queue it and apply it when the running swap finishes. The latest
 	# request wins, except that a pending GAME_OVER can never be overridden.
 	if SCENE_MAP.get(new_state, "") != "" and is_instance_valid(TransitionManager) and TransitionManager.is_transitioning():
+		# The same screen asked for again (a double tap, or touch plus its emulated
+		# mouse click) is a duplicate of the swap already running: drop it, don't
+		# queue a second identical scene load.
+		if new_state == current_state and _pending_state == -1:
+			return
 		if _pending_state != GameState.GAME_OVER or new_state == GameState.GAME_OVER:
 			_pending_state = new_state
 		return

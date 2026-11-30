@@ -12,6 +12,8 @@ extends Control
 @onready var _leaderboard_button: Button = $LeaderboardButton
 
 var _blink_timer: float = 0.0
+var _restarting: bool = false
+var _is_first_score: bool = false
 var _input_delay: float = 1.2  # Guards against restart taps from the final moments of play
 var _player_rank: int = -1
 
@@ -23,6 +25,11 @@ var _achievements_earned_container: VBoxContainer
 
 func _ready() -> void:
 	AudioManager.play_music("game_over")
+	_refresh_prompt()
+	UITheme.input_kind_changed.connect(func(_k: int) -> void: _refresh_prompt())
+
+	# First finished run? (end_session counts this game, so read the total before it.)
+	_is_first_score = int(StatsTracker.get_all_time_stats().get("total_games_played", 0)) == 0
 
 	# End stats session
 	StatsTracker.end_session()
@@ -39,6 +46,8 @@ func _ready() -> void:
 
 	if _new_high_label:
 		_new_high_label.visible = is_new_high
+		if is_new_high and _is_first_score:
+			_new_high_label.text = "★ FIRST SCORE! ★"  # no earlier record existed
 		if is_new_high:
 			_animate_new_high_score()
 
@@ -104,7 +113,10 @@ func _input(event: InputEvent) -> void:
 func _on_share_pressed() -> void:
 	HapticFeedback.light()
 	var score: int = ScoreManager.get_score()
-	LeaderboardManager.share_score(score, _player_rank)
+	var how: String = LeaderboardManager.share_score(score, _player_rank)
+	var kind: int = UITheme.ToastKind.WARNING if how == "clipboard_fallback" else UITheme.ToastKind.SUCCESS
+	# Below the button row (it ends at y=988), so it never covers the tip line.
+	UITheme.show_toast(self, LeaderboardManager.SHARE_MESSAGES.get(how, "Couldn't share the score"), kind, 2.5, -1.0, 1068.0, 1100.0, true)
 
 
 func _on_leaderboard_pressed() -> void:
@@ -112,7 +124,23 @@ func _on_leaderboard_pressed() -> void:
 	GameManager.change_state(GameManager.GameState.LEADERBOARD)
 
 
+func _refresh_prompt() -> void:
+	if _restart_label:
+		# "Restart" here goes back to the Title, so say what actually happens.
+		_restart_label.text = "%s TO PLAY AGAIN" % UITheme.prompt_verb()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	## Keyboard / gamepad restart (a focused button keeps its own Enter/A press).
+	if _input_delay <= 0.0 and event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_restart()
+
+
 func _restart() -> void:
+	if _restarting:
+		return  # touch + its emulated mouse click, or a key held down
+	_restarting = true
 	HapticFeedback.medium()
 	GameManager.reset_game()
 	GameManager.change_state(GameManager.GameState.TITLE_SCREEN)
@@ -218,6 +246,10 @@ func _create_motivation_message(score: int, is_new_high: bool) -> void:
 
 
 func _get_motivation_message(score: int, is_new_high: bool) -> String:
+	# On a first run every score is a "new high", but there was no old record to
+	# crush, so celebrate the first score honestly instead.
+	if is_new_high and _is_first_score:
+		return "🎉 Your first score is on the board. Now beat it!"
 	if is_new_high:
 		return ["🎉 NEW HIGH SCORE! You're unstoppable!",
 				"🌟 New personal best! Freddy is proud!",
